@@ -140,19 +140,29 @@ def ev_hash(e):
 
 
 # ---------- Daten laden ----------
-try:
-    me = api("GET", "athlete/0")
-except urllib.error.HTTPError as ex:
-    # Kein Fehler-Lauf alle 5 Minuten (GitHub wuerde jedes Mal eine Mail schicken), nur Warnung im Log
-    print(f"::warning::intervals.icu antwortet {ex.code}. INTERVALS_API_KEY im GitHub-Secret pruefen.")
+# intervals.icu erlaubt 8000 Anfragen/Tag je Key (teilt sich mit den Apps). cron-job.org startet jede Minute,
+# gearbeitet wird nur alle 5 Minuten (ca. 2700 Anfragen/Tag). Testlauf läuft immer.
+if os.environ.get("TEST_PUSH") != "1" and not os.environ.get("FAKE_NOW") and NOW.minute % 5:
+    print("Nicht im 5-Minuten-Takt, übersprungen")
     sys.exit(0)
-COACH = str(me["id"])
-athletes = {str(a["athlete_id"]): (a.get("athlete_name") or "Athlet")
-            for a in api("GET", "athlete/0/athlete-summary.json") or [] if str(a.get("athlete_id")) != COACH}
-
-coach_folder = folder_of(COACH, create=True)
+try:
+    coach_folder = folder_of("0", create=True)
+except urllib.error.HTTPError as ex:
+    # Kein Fehler-Lauf (GitHub wuerde jedes Mal eine Mail schicken), nur Warnung im Log
+    print(f"::warning::intervals.icu antwortet {ex.code}. Bei 401/403 INTERVALS_API_KEY im GitHub-Secret pruefen, bei 429 ist das Tageslimit erreicht.")
+    sys.exit(0)
 state_item = item_of(coach_folder, "_push_state")
 state = jload(state_item and state_item.get("description"))
+# Coach-ID und Athletenliste nur einmal pro Stunde abfragen
+meta = state.get("_meta") or {}
+if not meta.get("coach") or NOW.timestamp() - meta.get("ts", 0) > 3600:
+    me = api("GET", "athlete/0")
+    COACH = str(me["id"])
+    athletes = {str(a["athlete_id"]): (a.get("athlete_name") or "Athlet")
+                for a in api("GET", "athlete/0/athlete-summary.json") or [] if str(a.get("athlete_id")) != COACH}
+    state["_meta"] = {"coach": COACH, "athletes": athletes, "ts": int(NOW.timestamp())}
+else:
+    COACH, athletes = meta["coach"], meta["athletes"]
 state_before = json.dumps(state, sort_keys=True)
 outbox = []  # (Ziel-Konto, Titel, Text, URL, Tag)
 
