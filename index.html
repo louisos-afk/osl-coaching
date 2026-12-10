@@ -399,6 +399,12 @@ function phasePlan(cur, raceYmd, todayYmd) {
   }
   return out;
 }
+// Phasen ab der aktuellen Woche verwerfen, vergangene behalten, dann je Rennen (aufsteigend) neu setzen
+function rebuildPhases(cur, raceDays, todayYmd) {
+  const m0 = ymd(monday(parseYmd(todayYmd))); let out = Object.fromEntries(Object.entries(cur).filter(([k]) => k < m0));
+  [...raceDays].sort().forEach(d => { out = phasePlan(out, d, todayYmd); });
+  return out;
+}
 const isLongRace = (sport, dist, name) => sport === 'Run' && (dist >= 21000 || /marathon|\bHM\b/i.test(name || ''));
 const phAttr = ph => ph ? ` data-ph="${Object.keys(PHASES).find(k => PHASES[k] === ph)}" style="--ph:${ph.c}"` : '';
 const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
@@ -897,12 +903,17 @@ async function renderCal() {
         <button data-j="-365" title="1 Jahr zurück">−1 J</button><button data-j="-28" title="4 Wochen zurück">−4 W</button><button data-j="-7" title="1 Woche zurück">‹</button>
         <button data-j="0">Heute</button>
         <button data-j="7" title="1 Woche vor">›</button><button data-j="28" title="4 Wochen vor">+4 W</button><button data-j="365" title="1 Jahr vor">+1 J</button></div>
-      <input type="date" id="calJump" title="Springe zu Datum" value="${ymd(start)}"><button class="btn" id="calPlan">📋 Plan-Vorlage</button>
+      <input type="date" id="calJump" title="Springe zu Datum" value="${ymd(start)}"><button class="btn" id="calPlan">📋 Plan-Vorlage</button><button class="btn" id="calPh" title="Phasen ab dieser Woche löschen und aus HM/Marathon-Rennen neu aufbauen">↻ Phasen neu</button>
       <span class="range-label">${dLong(start)} – ${dLong(end)}</span></div>
     <div class="cal ${weeks === 1 ? 'tall' : ''}" id="cal"><div class="card empty" style="grid-column:1/-1"><span class="spin"></span></div></div>`;
   $$('#calWeeks button').forEach(b => b.onclick = () => { S.cal.weeks = +b.dataset.n; LS.set(PHONE ? 'calWeeksM' : 'calWeeks', S.cal.weeks); renderCal(); });
   $$('[data-j]').forEach(b => b.onclick = () => { const j = +b.dataset.j; S.cal.start = j === 0 ? null : addDays(S.cal.start, j); renderCal(); });
   $('#calPlan').onclick = () => applyPlanDialog(a.id);
+  $('#calPh').onclick = async () => {
+    if (!confirm('Alle Phasen ab dieser Woche löschen und aus den eingetragenen Halbmarathon-/Marathon-Rennen neu aufbauen?')) return;
+    try { const t = ymd(new Date()), races = ((await events(a.id, t, ymd(addDays(new Date(), 400)))) || []).filter(e => isRace(e) && isLongRace(sportOf(e.type), e.distance, e.name));
+      await setAthSet(a.id, 'phases', rebuildPhases(athSet(a.id, 'phases', {}), races.map(e => e.start_date_local.slice(0, 10)), t));
+      status(races.length ? `Phasen für ${races.length} Rennen neu aufgebaut` : 'Phasen gelöscht (kein HM/Marathon eingetragen)'); renderCal(); } catch (e) { status(e.message, true); } };
   $('#calJump').onchange = e => { if (e.target.value) { S.cal.start = monday(parseYmd(e.target.value)); renderCal(); } };
   let evs, acts, set;
   try { [evs, acts, set] = await Promise.all([events(a.id, ymd(start), ymd(end)), activities(a.id, ymd(start), ymd(end)), sportSettings(a.id)]);
