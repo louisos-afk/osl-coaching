@@ -1184,8 +1184,8 @@ async function renderPlan() {
     [evs, acts, set, races, opts] = await Promise.all([events(id, ymd(mon), ymd(addDays(today, 21))), activities(id, ymd(mon), t), sportSettings(id), events(id, t, ymd(addDays(today, 365))), athStore(id).catch(() => null)]);
   } catch (e) { if (S.view === 'plan') $('#view').innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
   if (S.view !== 'plan') return; // inzwischen anderer Tab
-  const horizon = ymd(addDays(today, 21));
-  evs = evs.filter(e => visible(e) && e.start_date_local.slice(0, 10) <= horizon); const match = matchPlan(evs, acts), doneIds = new Set(Object.values(match).map(a => a.id));
+  const lim = ymd(addDays(today, 21));
+  evs = evs.filter(e => visible(e) && e.start_date_local.slice(0, 10) <= lim); const match = matchPlan(evs, acts), doneIds = new Set(Object.values(match).map(a => a.id));
   const race = races.filter(isRace).sort((a, b) => a.start_date_local.localeCompare(b.start_date_local))[0];
   const todayRace = races.filter(e => isRace(e) && e.start_date_local.slice(0, 10) === t), todayEv = evs.filter(e => e.start_date_local.slice(0, 10) === t && !isRace(e)), todayAct = acts.filter(a => a.start_date_local.slice(0, 10) === t && !doneIds.has(a.id));
   let h = '';
@@ -1204,7 +1204,8 @@ async function renderPlan() {
         <div class="meta">${metaOf(e, set)}</div>${profileBar(w, set, 46)}<div class="small" style="color:var(--accent);margin-top:6px">Details ansehen ›</div></div>`; }
   for (const a of todayAct) h += `<div class="wcard click" data-act="${esc(a.id)}"><div class="nm">✓ ${esc(a.name || a.type)}</div><div class="meta">${actMeta(a)}</div></div>`;
   // kommende Tage bis zum letzten sichtbaren Eintrag, mindestens bis Sonntag
-  const lastEv = evs.reduce((m, e) => e.start_date_local.slice(0, 10) > m ? e.start_date_local.slice(0, 10) : m, ymd(addDays(mon, 6)));
+  // nur bis zum Ende der freigegebenen Woche, sonst stünden in gesperrten Wochen lauter Ruhetage (z. B. bis zu einem späteren Rennen)
+  const visEnd = ymd(horizon()), lastEv = evs.reduce((m, e) => { const k = e.start_date_local.slice(0, 10); return k > m && k <= visEnd ? k : m; }, ymd(addDays(mon, 6)));
   let wk = null;
   for (let d = addDays(mon, 0); ymd(d) <= lastEv; d = addDays(d, 1)) {
     const k = ymd(d); if (k === t) continue;

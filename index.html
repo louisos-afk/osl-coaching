@@ -446,6 +446,8 @@ function rebuildPhases(cur, raceDays, todayYmd) {
   return out;
 }
 // Phasen beim Coach speichern und ins Konto des Athleten spiegeln (Athleten-App zeigt sie an)
+// Abgleich beim Start: Phasen, die nur beim Coach liegen, ins Konto des Athleten übernehmen
+async function syncPhases(aid) { const ph = athSet(aid, 'phases', {}), o = await athStore(aid); if (JSON.stringify(o.data.phases || {}) !== JSON.stringify(ph)) await setAthOpt(aid, 'phases', ph); }
 async function savePhases(aid, map) { await setAthSet(aid, 'phases', map); await setAthOpt(aid, 'phases', map).catch(() => {}); }
 const isLongRace = (sport, dist, name) => sport === 'Run' && (dist >= 21000 || /marathon|\bHM\b/i.test(name || ''));
 const phAttr = ph => ph ? ` data-ph="${Object.keys(PHASES).find(k => PHASES[k] === ph)}" style="--ph:${ph.c}"` : '';
@@ -663,6 +665,7 @@ async function init() {
     S.me = await iv('GET', 'athlete/0');
     $('#coachName').textContent = 'Coach: ' + (S.me.name || S.me.id);
     await loadAthletes(); await loadLib(); await loadStore().catch(() => { S.store = { settings: {}, plans: [] }; });
+    S.athletes.forEach(x => syncPhases(x.id).catch(() => {}));
   } catch (e) { status(e.message, true);
     $('#view').innerHTML = `<div class="card err">${esc(e.message)}<div class="row" style="margin-top:12px"><button class="btn pri" id="errKey">API-Key ändern</button><button class="btn" id="errRetry">Erneut versuchen</button></div></div>`;
     $('#errKey').onclick = () => keyDialog(false); $('#errRetry').onclick = () => init(); return; }
@@ -992,7 +995,6 @@ async function renderCal() {
   const match = matchPlan(evs, acts), linkedActs = new Set(Object.values(match).map(x => x.id)), actPlan = {}; Object.entries(match).forEach(([eid, x]) => actPlan[x.id] = S.evIndex[eid]);
   let h = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So', 'Woche'].map(x => `<div class="hd">${x}</div>`).join('');
   const phases = athSet(a.id, 'phases', {});
-  athStore(a.id).then(o => { if (JSON.stringify(o.data.phases || {}) !== JSON.stringify(phases)) setAthOpt(a.id, 'phases', phases).catch(() => {}); }).catch(() => {});
   for (let w = 0; w < weeks; w++) {
     const T = { pSec: 0, pTss: 0, sec: 0, m: 0, pT: 0, hT: 0 }, wk0 = addDays(start, w * 7), wk6 = addDays(wk0, 6), ph = PHASES[phases[ymd(wk0)]];
     h += `<div class="wkh" data-w="${ymd(wk0)}"${phAttr(ph)}><b>KW ${isoWeek(wk0)}</b><span class="t2">${wk0.getDate()}.${wk0.getMonth() + 1}. – ${wk6.getDate()}.${wk6.getMonth() + 1}.</span>
