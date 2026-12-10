@@ -629,7 +629,10 @@ async function sportSettings(id, force) {
   for (const s of list || []) for (const t of ['Run', 'Ride', 'Swim']) if ((s.types || []).includes(t) && !o[t]) o[t] = s;
   return S.settings[id] = o;
 }
-async function events(id, from, to) { const r = await iv('GET', `athlete/${id}/events?oldest=${from}&newest=${to}`); (r || []).forEach(e => S.evIndex[e.id] = e); return r; }
+const isPhaseNote = e => String(e.external_id || '').startsWith('osl-phase:');
+async function events(id, from, to) { const r = await iv('GET', `athlete/${id}/events?oldest=${from}&newest=${to}`); (r || []).forEach(e => S.evIndex[e.id] = e);
+  S.phNote = S.phNote || {}; (r || []).filter(isPhaseNote).forEach(e => { const k = Object.keys(PHASES).find(x => e.name === 'Phase: ' + PHASES[x].l); if (k) S.phNote[e.external_id.slice(10)] = k; });
+  return (r || []).filter(e => !isPhaseNote(e)); }
 async function activities(id, from, to) {
   const k = `${id}|${from}|${to}`; if (S.actCache[k]) return S.actCache[k];
   const r = ((await iv('GET', `athlete/${id}/activities?oldest=${from}&newest=${to}`)) || []).filter(a => !((a.moving_time || 0) < 120 || (sportOf(a.type) === 'Run' && (a.distance || 0) < 300)));
@@ -1192,7 +1195,7 @@ async function renderPlan() {
   if (race && !todayRace.length) { const r = raceInfo(race), d = Math.round((parseYmd(race.start_date_local) - parseYmd(t)) / 864e5);
     h += `<div class="race-banner click" data-ev="${race.id}" style="--rc:${RACE_COL[r.prio]}"><div class="big">${d}</div><div><div class="small t2">${d === 1 ? 'Tag' : 'Tage'} bis</div><b>${prioTag(r.prio)} ${esc(race.name)}</b><div class="small t2">${dLong(parseYmd(race.start_date_local))}${r.goal ? ' · Ziel ' + fmtDur(r.goal) : ''}</div></div></div>`; }
   // Trainingsphase der Woche (vom Coach gesetzt)
-  const phs = opts?.data?.phases || {}, phChip = wk => { const p = PHASES[phs[wk]]; return p ? ` <span class="phc" style="--ph:${p.c}" title="Trainingsphase">${p.l}</span>` : ''; };
+  const phs = Object.assign({}, opts?.data?.phases, S.phNote), phChip = wk => { const p = PHASES[phs[wk]]; return p ? ` <span class="phc" style="--ph:${p.c}" title="Trainingsphase">${p.l}</span>` : ''; };
   h += `<h2 class="sec">Heute · ${WD[today.getDay()]} ${dShort(today)}${phChip(ymd(mon))}</h2>`;
   for (const e of todayRace) { const r = raceInfo(e);
     h += `<div class="wcard click" data-ev="${e.id}" style="border-color:${RACE_COL[r.prio]}"><div class="nm">${prioTag(r.prio)} Heute ist Wettkampf: ${esc(e.name)}</div><div class="meta">${[e.distance ? km(e.distance) + ' km' : '', r.goal ? 'Ziel ' + fmtDur(r.goal) : '', 'Priorität ' + r.prio].filter(Boolean).join(' · ')}</div><div class="small" style="color:var(--accent);margin-top:6px">Viel Erfolg! Details ›</div></div>`; }

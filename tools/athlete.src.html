@@ -184,7 +184,7 @@ async function renderPlan() {
   if (race && !todayRace.length) { const r = raceInfo(race), d = Math.round((parseYmd(race.start_date_local) - parseYmd(t)) / 864e5);
     h += `<div class="race-banner click" data-ev="${race.id}" style="--rc:${RACE_COL[r.prio]}"><div class="big">${d}</div><div><div class="small t2">${d === 1 ? 'Tag' : 'Tage'} bis</div><b>${prioTag(r.prio)} ${esc(race.name)}</b><div class="small t2">${dLong(parseYmd(race.start_date_local))}${r.goal ? ' · Ziel ' + fmtDur(r.goal) : ''}</div></div></div>`; }
   // Trainingsphase der Woche (vom Coach gesetzt)
-  const phs = opts?.data?.phases || {}, phChip = wk => { const p = PHASES[phs[wk]]; return p ? ` <span class="phc" style="--ph:${p.c}" title="Trainingsphase">${p.l}</span>` : ''; };
+  const phs = Object.assign({}, opts?.data?.phases, S.phNote), phChip = wk => { const p = PHASES[phs[wk]]; return p ? ` <span class="phc" style="--ph:${p.c}" title="Trainingsphase">${p.l}</span>` : ''; };
   h += `<h2 class="sec">Heute · ${WD[today.getDay()]} ${dShort(today)}${phChip(ymd(mon))}</h2>`;
   for (const e of todayRace) { const r = raceInfo(e);
     h += `<div class="wcard click" data-ev="${e.id}" style="border-color:${RACE_COL[r.prio]}"><div class="nm">${prioTag(r.prio)} Heute ist Wettkampf: ${esc(e.name)}</div><div class="meta">${[e.distance ? km(e.distance) + ' km' : '', r.goal ? 'Ziel ' + fmtDur(r.goal) : '', 'Priorität ' + r.prio].filter(Boolean).join(' · ')}</div><div class="small" style="color:var(--accent);margin-top:6px">Viel Erfolg! Details ›</div></div>`; }
