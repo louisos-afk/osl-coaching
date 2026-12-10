@@ -323,7 +323,7 @@ input[type=date]{min-height:36px}
     <div><h1 id="title">OSL-Coaching</h1><div class="sub" id="subtitle"></div></div>
     <nav class="tabs" id="tabs">
       <button data-v="home">Übersicht</button><button data-v="cal">Kalender</button><button data-v="lib">Workouts</button>
-      <button data-v="ana">Analyse</button><button data-v="thr">Schwellen</button>
+      <button data-v="race">Rennen</button><button data-v="ana">Analyse</button><button data-v="thr">Schwellen</button>
     </nav>
     <span class="status" id="status"></span>
   </header>
@@ -843,9 +843,32 @@ function render() {
   if (S.view === 'set') return renderSettings();
   if (S.view === 'team') return renderTeam();
   if (!a) { $('#view').innerHTML = '<div class="card empty">Noch keine Athleten. Klick links auf „+ Athlet hinzufügen“.</div>'; return; }
-  ({ home: renderHome, cal: renderCal, ana: renderAna, thr: renderThr }[S.view] || renderHome)();
+  ({ home: renderHome, cal: renderCal, race: renderRaces, ana: renderAna, thr: renderThr }[S.view] || renderHome)();
 }
 const stale = id => id !== S.cur;
+
+// =============== Rennen ===============
+async function renderRaces() {
+  const a = cur(), now = new Date(), t = ymd(now);
+  $('#view').innerHTML = '<div class="row" style="justify-content:flex-end;margin-bottom:12px"><button class="btn pri" id="rcNew">+ Rennen eintragen</button></div><div id="rcList"><div class="card empty"><span class="spin"></span></div></div>';
+  $('#rcNew').onclick = () => raceDialog(a.id, t);
+  let evs, acts;
+  try { [evs, acts] = await Promise.all([events(a.id, ymd(addDays(now, -365)), ymd(addDays(now, 730))), activities(a.id, ymd(addDays(now, -365)), t)]); } catch (e) { status(e.message, true); return; }
+  if (stale(a.id) || S.view !== 'race') return;
+  const races = (evs || []).filter(isRace).sort((x, y) => x.start_date_local.localeCompare(y.start_date_local));
+  // Ergebnis = längste Einheit gleicher Sportart am Renntag
+  const result = e => (acts || []).filter(x => x.start_date_local.slice(0, 10) === e.start_date_local.slice(0, 10) && sportOf(x.type) === sportOf(e.type)).sort((x, y) => (y.distance || 0) - (x.distance || 0))[0];
+  const row = e => { const r = raceInfo(e), d = parseYmd(e.start_date_local), days = Math.round((d - parseYmd(t)) / 864e5), x = days < 0 && result(e), sp = sportOf(e.type);
+    const pace = (dist, sec) => dist && sec && sp === 'Run' ? ` · ${fmtPace(dist / sec)}/km` : '';
+    return `<div class="row click race-row" data-rc="${e.id}" style="justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
+      <span class="row" style="gap:10px;min-width:0">${prioTag(r.prio)}<span style="min-width:0"><b>${esc(e.name || 'Wettkampf')}</b><div class="small t2">${WD[(d.getDay() + 6) % 7]} ${dLong(d)}${e.distance ? ' · ' + km(e.distance) + ' km' : ''}</div></span></span>
+      <span class="small" style="text-align:right;flex:none">${days >= 0 ? `<b>${days === 0 ? 'Heute' : days + ' Tage'}</b>${r.goal ? `<div class="t2">Ziel ${fmtDur(r.goal)}${pace(e.distance, r.goal)}</div>` : ''}`
+        : x ? `<b>${fmtDur(x.moving_time || x.elapsed_time)}</b>${r.goal ? `<div class="t2">Ziel ${fmtDur(r.goal)}</div>` : `<div class="t2">${pace(x.distance, x.moving_time).slice(3)}</div>`}` : '<span class="muted">kein Ergebnis</span>'}</span></div>`; };
+  const up = races.filter(e => e.start_date_local.slice(0, 10) >= t), past = races.filter(e => e.start_date_local.slice(0, 10) < t).reverse();
+  $('#rcList').innerHTML = `<div class="card"><h3>Kommende Rennen</h3>${up.map(row).join('') || '<div class="muted small">Keine Rennen geplant.</div>'}</div>
+    <div class="card" style="margin-top:14px"><h3>Vergangene Rennen (12 Monate)</h3>${past.map(row).join('') || '<div class="muted small">Keine.</div>'}</div>`;
+  $$('[data-rc]').forEach(el => el.onclick = () => { const e = races.find(x => String(x.id) === el.dataset.rc); raceDialog(a.id, e.start_date_local.slice(0, 10), e); });
+}
 
 // =============== Übersicht ===============
 async function renderHome() {
