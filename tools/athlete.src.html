@@ -171,9 +171,9 @@ function profileBar(w, set, h = 40) {
 async function renderPlan() {
   loading();
   const id = S.me.id, today = new Date(), t = ymd(today), mon = monday(today);
-  let evs, acts, set, races;
+  let evs, acts, set, races, opts;
   try {
-    [evs, acts, set, races] = await Promise.all([events(id, ymd(mon), ymd(addDays(today, 21))), activities(id, ymd(mon), t), sportSettings(id), events(id, t, ymd(addDays(today, 365)))]);
+    [evs, acts, set, races, opts] = await Promise.all([events(id, ymd(mon), ymd(addDays(today, 21))), activities(id, ymd(mon), t), sportSettings(id), events(id, t, ymd(addDays(today, 365))), athStore(id).catch(() => null)]);
   } catch (e) { if (S.view === 'plan') $('#view').innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
   if (S.view !== 'plan') return; // inzwischen anderer Tab
   const horizon = ymd(addDays(today, 21));
@@ -183,7 +183,9 @@ async function renderPlan() {
   let h = '';
   if (race && !todayRace.length) { const r = raceInfo(race), d = Math.round((parseYmd(race.start_date_local) - parseYmd(t)) / 864e5);
     h += `<div class="race-banner click" data-ev="${race.id}" style="--rc:${RACE_COL[r.prio]}"><div class="big">${d}</div><div><div class="small t2">${d === 1 ? 'Tag' : 'Tage'} bis</div><b>${prioTag(r.prio)} ${esc(race.name)}</b><div class="small t2">${dLong(parseYmd(race.start_date_local))}${r.goal ? ' · Ziel ' + fmtDur(r.goal) : ''}</div></div></div>`; }
-  h += `<h2 class="sec">Heute · ${WD[today.getDay()]} ${dShort(today)}</h2>`;
+  // Trainingsphase der Woche (vom Coach gesetzt)
+  const phs = opts?.data?.phases || {}, phChip = wk => { const p = PHASES[phs[wk]]; return p ? ` <span class="phc" style="--ph:${p.c}" title="Trainingsphase">${p.l}</span>` : ''; };
+  h += `<h2 class="sec">Heute · ${WD[today.getDay()]} ${dShort(today)}${phChip(ymd(mon))}</h2>`;
   for (const e of todayRace) { const r = raceInfo(e);
     h += `<div class="wcard click" data-ev="${e.id}" style="border-color:${RACE_COL[r.prio]}"><div class="nm">${prioTag(r.prio)} Heute ist Wettkampf: ${esc(e.name)}</div><div class="meta">${[e.distance ? km(e.distance) + ' km' : '', r.goal ? 'Ziel ' + fmtDur(r.goal) : '', 'Priorität ' + r.prio].filter(Boolean).join(' · ')}</div><div class="small" style="color:var(--accent);margin-top:6px">Viel Erfolg! Details ›</div></div>`; }
   if (!todayEv.length && !todayAct.length && !todayRace.length) h += `<div class="restcard"><div class="ri">${ICON.rest}</div><div><div class="nm">Heute ist Ruhetag</div><div class="meta">Beine hoch, gut essen, früh schlafen. Erholung gehört zum Training.</div></div></div>`;
@@ -198,7 +200,7 @@ async function renderPlan() {
   let wk = null;
   for (let d = addDays(mon, 0); ymd(d) <= lastEv; d = addDays(d, 1)) {
     const k = ymd(d); if (k === t) continue;
-    const wkStart = ymd(monday(d)); if (wkStart !== wk) { wk = wkStart; h += `<h2 class="sec">${wkStart === ymd(mon) ? 'Diese Woche' : wkStart === ymd(addDays(mon, 7)) ? 'Nächste Woche' : 'Woche ab ' + dShort(parseYmd(wkStart))}</h2>`; }
+    const wkStart = ymd(monday(d)); if (wkStart !== wk) { wk = wkStart; h += `<h2 class="sec">${wkStart === ymd(mon) ? 'Diese Woche' : wkStart === ymd(addDays(mon, 7)) ? 'Nächste Woche' : 'Woche ab ' + dShort(parseYmd(wkStart))}${wkStart === ymd(mon) ? '' : phChip(wkStart)}</h2>`; }
     const de = evs.filter(e => e.start_date_local.slice(0, 10) === k), da = acts.filter(a => a.start_date_local.slice(0, 10) === k && !doneIds.has(a.id));
     h += `<div class="dayrow${k < t ? ' past' : ''}${d.getDay() % 6 === 0 ? ' wkend' : ''}"><div class="dd"><b>${d.getDate()}.</b>${WD[d.getDay()]}</div><div>`;
     if (!de.length && !da.length) h += `<div class="rest"><span class="ri">${ICON.rest}</span>Ruhetag<span class="rs">Erholung</span></div>`;

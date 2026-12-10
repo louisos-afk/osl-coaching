@@ -247,7 +247,6 @@ input[type=date]{min-height:36px}
   aside{padding:10px 12px;gap:6px}
   #coachName{display:none}
   .side-foot{width:auto;margin-left:auto}
-  #btnRefresh{font-size:0;gap:0}#btnRefresh::before{content:'↻';font-size:16px}
   .tbl td,.tbl th,table td,table th{padding-left:6px;padding-right:6px}
 }
 /* Wochenkopf mit Trainingsphase */
@@ -263,11 +262,9 @@ input[type=date]{min-height:36px}
 .step .tg{display:inline-flex;gap:6px;align-items:center}
 .ed-back{display:none}
 @media (max-width:820px){
-  .dh .wd{display:inline}
   .cal.tall .day{min-height:0}
   .wkh{position:sticky;top:0;z-index:3;background:var(--bg);padding:8px 4px;margin:6px 0 0}
   .wkh[data-ph]{padding-left:10px}
-  .day.empty-day{flex-direction:row;align-items:center}.day.empty-day .dh{flex:1}
   .side-main.ed-open>.card:first-child{display:none}
   .side-main.ed-open .ed-back{display:inline-flex;margin-bottom:10px}
 }
@@ -275,9 +272,6 @@ input[type=date]{min-height:36px}
   .calbar [data-j="-365"],.calbar [data-j="-28"],.calbar [data-j="28"],.calbar [data-j="365"],.calbar .range-label{display:none}
   .calbar .seg:nth-child(2){grid-template-columns:1fr 2fr 1fr}
   .calbar .seg:nth-child(2) button{font-size:16px}
-  #btnAddAth{font-size:0;padding:6px 12px}#btnAddAth::before{content:'+ Athlet';font-size:13px}
-  #btnTeam{margin:0!important}
-  .day{padding:10px 12px}.day .dh{font-size:14px}.ev{padding:9px 10px}
   /* Builder: ein Schritt = kleine Karte mit klarer Reihenfolge */
   .block{padding:10px}
   .block .bh{gap:6px}.block .bh .btn{padding:6px 9px}
@@ -293,6 +287,52 @@ input[type=date]{min-height:36px}
   dialog .ed-foot{background:var(--card);margin:0 -14px -24px}
 }
 .ic{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
+/* Tag: Datum, Inhalt (Desktop unverändert, am Handy Kachel links wie in der Athleten-App) */
+.phc{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;font-size:11px;letter-spacing:.04em;color:var(--ph);border:1px solid color-mix(in srgb,var(--ph) 55%,transparent);background:color-mix(in srgb,var(--ph) 14%,transparent);vertical-align:1px}
+.sm-l{display:none}
+.evs{display:contents}.free{display:none}.dt span{font-weight:inherit}.day .mo{font-style:normal}
+#tabs .ti{display:inline-grid;place-items:center;margin-right:6px;color:var(--muted)}#tabs button.on .ti{color:var(--accent)}
+#tabs button{display:inline-flex;align-items:center}
+#btnTeam,#btnKey,#btnRefresh,#btnAddAth{display:flex;align-items:center;gap:8px}
+@media (pointer:coarse){
+  html{-webkit-tap-highlight-color:transparent}
+  .btn,.ev,.chip,.lib-item,.ath,#tabs button,.race-row,.day .add,.kpi{transition:transform .08s ease}
+  .btn:active,.ev:active,.chip:active,.lib-item:active,.ath:active,#tabs button:active,.race-row:active,.day .add:active{transform:scale(.97)}
+}
+@media (max-width:820px){
+  body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  /* Kopfzeile: Logo + Icon-Knöpfe, darunter Athleten zum Wischen */
+  aside{padding:calc(10px + env(safe-area-inset-top)) 14px 10px;gap:8px;background:var(--bg);border-bottom:0}
+  aside .brand{order:0;font-size:15px}aside .brand .logo{width:30px;height:30px}
+  #btnTeam{order:1;margin:0 0 0 auto!important}.side-foot{order:2;width:auto;margin:0;gap:6px;flex-wrap:nowrap}
+  #athletes{order:3;flex:1 1 calc(100% - 56px);min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#athletes::-webkit-scrollbar{display:none}
+  #btnAddAth{order:4;margin:0!important}
+  #btnTeam,#btnKey,#btnRefresh,#btnAddAth{width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border-radius:50%;border:1px solid var(--line2);background:var(--card)}
+  #btnTeam span,#btnKey span,#btnRefresh span,#btnAddAth span,#coachName{display:none}
+  #btnTeam .ic,#btnKey .ic,#btnRefresh .ic,#btnAddAth .ic{width:19px;height:19px}
+  .ath{flex:none;border-radius:999px;padding:4px 12px 4px 4px;background:var(--card);border-color:var(--line)}.ath.on{border-color:var(--accent);background:var(--accent-soft)}
+  .ath .av{width:30px;height:30px;font-size:11px}
+  main{padding:12px 14px 24px}
+  .calbar{flex-wrap:wrap}.calbar #calWeeks{flex:none}.calbar .seg:nth-child(2){flex:1 1 calc(100% - 200px);width:auto;display:grid;grid-template-columns:1fr 2fr 1fr}
+  .calbar #calJump{flex:1 1 110px;min-width:0}.calbar .btn{flex:none}
+  .lg-l{display:none}.sm-l{display:inline}
+  header.top{margin-bottom:14px}header.top h1{font-size:22px}
+  /* Navigation unten wie in der Athleten-App */
+  #tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;border-radius:0;border:0;border-top:1px solid var(--line);background:rgba(16,19,24,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:6px 4px calc(6px + env(safe-area-inset-bottom));gap:2px;overflow:visible;max-width:none}
+  #tabs button{flex:1;min-width:0;flex-direction:column;gap:3px;padding:6px 0;font-size:10.5px;color:var(--muted);border-radius:10px;box-shadow:none!important}
+  #tabs .ti{margin:0;font-size:22px}#tabs .ti .ic{width:22px;height:22px}
+  #tabs button.on{background:var(--accent-soft);color:var(--accent)}
+  /* Kalendertag */
+  .day{display:grid;grid-template-columns:52px minmax(0,1fr);column-gap:12px;align-items:start;padding:10px}
+  .day .dh{flex-direction:column;align-items:stretch;gap:6px}
+  .dt{display:flex;flex-direction:column;text-align:center;background:var(--card2);border:1px solid var(--line2);border-radius:12px;padding:7px 0 6px;color:var(--muted);font-size:11px;line-height:1.2;text-transform:uppercase;letter-spacing:.05em}
+  .dt .dn{order:-1;color:var(--text);font-size:19px;letter-spacing:0;font-weight:700}.dt .dm,.day .mo{display:none}.dh .wd{display:inline}
+  .day.today .dt{border-color:var(--accent)}.day.today .dt .dn{color:var(--accent)}.day.past .dt{opacity:.6}
+  .day .dh>span{justify-content:center}.day .add{width:100%;height:30px;border-radius:9px}
+  .evs{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .free{display:flex;align-items:center;min-height:52px;color:var(--muted);font-size:13px;padding:0 12px;border-radius:12px;border:1px dashed var(--line2)}
+  .ev{padding:10px 12px;border-radius:12px}.ev .t{font-size:14px}
+}
 .fdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:.05em}
 .ev.linked{border-color:color-mix(in srgb,var(--ok) 55%,transparent);background:color-mix(in srgb,var(--ok) 9%,var(--card2))}
 .ok-check{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--ok);color:#0b0d10;font-size:10px;font-weight:800;margin-right:5px;flex:none}
@@ -405,6 +445,8 @@ function rebuildPhases(cur, raceDays, todayYmd) {
   [...raceDays].sort().forEach(d => { out = phasePlan(out, d, todayYmd); });
   return out;
 }
+// Phasen beim Coach speichern und ins Konto des Athleten spiegeln (Athleten-App zeigt sie an)
+async function savePhases(aid, map) { await setAthSet(aid, 'phases', map); await setAthOpt(aid, 'phases', map).catch(() => {}); }
 const isLongRace = (sport, dist, name) => sport === 'Run' && (dist >= 21000 || /marathon|\bHM\b/i.test(name || ''));
 const phAttr = ph => ph ? ` data-ph="${Object.keys(PHASES).find(k => PHASES[k] === ph)}" style="--ph:${ph.c}"` : '';
 const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
@@ -895,7 +937,7 @@ async function renderHome() {
       ['Umfang 7 Tage', km(sum('dist')), 'km', fmtH(sum('sec'))],
       ['Schwellenpace', fmtPace(thr), '/km', thr ? `VDOT ≈ ${(vo2(thr * 60) / 0.88).toFixed(1)}` : ''],
       race ? ['Nächster Wettkampf', Math.round((parseYmd(race.start_date_local) - parseYmd(to)) / 864e5), 'Tage', `${prioTag(race)} ${esc(race.name)} · ${dShort(parseYmd(race.start_date_local))}${rf ? ` · Form ${formTxt(rf.tsb)}` : ''}`]
-        : ['Nächster Wettkampf', '–', '', '<span class="muted">Im Kalender mit 🏁 eintragen</span>'],
+        : ['Nächster Wettkampf', '–', '', '<span class="muted">Im Reiter Rennen eintragen</span>'],
       ...(recov ? [['Erholung', `<span class="dot" style="width:14px;height:14px;background:${AMPEL[recov.level]}"></span>`, ` ${AMPEL_TXT[recov.level]}`, esc(recov.reasons.join(' · '))]] : []),
     ].map(([l, v, u, d]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}<small>${u}</small></div><div class="d">${d}</div></div>`).join('');
     const rec = [...acts].sort((x, y) => y.start_date_local.localeCompare(x.start_date_local)).slice(0, 8);
@@ -918,15 +960,15 @@ function actTable(list, set) {
 // =============== Kalender ===============
 async function renderCal() {
   const a = cur(), weeks = S.cal.weeks;
-  if (!S.cal.start) S.cal.start = addDays(monday(new Date()), weeks >= 4 ? -7 : 0);
+  if (!S.cal.start) S.cal.start = monday(new Date());
   const start = S.cal.start, end = addDays(start, weeks * 7 - 1), today = ymd(new Date());
   $('#view').innerHTML = `<div class="calbar">
-      <div class="seg" id="calWeeks">${[[1, 'Woche'], [4, '4 Wochen'], [12, '12 Wochen']].map(([n, l]) => `<button data-n="${n}" class="${n === weeks ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="seg" id="calWeeks">${[[1, 'Woche', '1 W'], [4, '4 Wochen', '4 W'], [12, '12 Wochen', '12 W']].map(([n, l, k]) => `<button data-n="${n}" class="${n === weeks ? 'on' : ''}"><span class="lg-l">${l}</span><span class="sm-l">${k}</span></button>`).join('')}</div>
       <div class="seg">
         <button data-j="-365" title="1 Jahr zurück">−1 J</button><button data-j="-28" title="4 Wochen zurück">−4 W</button><button data-j="-7" title="1 Woche zurück">‹</button>
         <button data-j="0">Heute</button>
         <button data-j="7" title="1 Woche vor">›</button><button data-j="28" title="4 Wochen vor">+4 W</button><button data-j="365" title="1 Jahr vor">+1 J</button></div>
-      <input type="date" id="calJump" title="Springe zu Datum" value="${ymd(start)}"><button class="btn" id="calPlan">📋 Plan-Vorlage</button><button class="btn" id="calPh" title="Phasen ab dieser Woche löschen und aus HM/Marathon-Rennen neu aufbauen">↻ Phasen neu</button>
+      <input type="date" id="calJump" title="Springe zu Datum" value="${ymd(start)}"><button class="btn" id="calPlan">${ICON.clip}<span class="lg-l">Plan-Vorlage</span><span class="sm-l">Vorlage</span></button><button class="btn" id="calPh" title="Phasen ab dieser Woche löschen und aus HM/Marathon-Rennen neu aufbauen">${ICON.refresh}<span class="lg-l">Phasen neu</span><span class="sm-l">Phasen</span></button>
       <span class="range-label">${dLong(start)} – ${dLong(end)}</span></div>
     <div class="cal ${weeks === 1 ? 'tall' : ''}" id="cal"><div class="card empty" style="grid-column:1/-1"><span class="spin"></span></div></div>`;
   $$('#calWeeks button').forEach(b => b.onclick = () => { S.cal.weeks = +b.dataset.n; LS.set(PHONE ? 'calWeeksM' : 'calWeeks', S.cal.weeks); renderCal(); });
@@ -935,7 +977,7 @@ async function renderCal() {
   $('#calPh').onclick = async () => {
     if (!confirm('Alle Phasen ab dieser Woche löschen und aus den eingetragenen Halbmarathon-/Marathon-Rennen neu aufbauen?')) return;
     try { const t = ymd(new Date()), races = ((await events(a.id, t, ymd(addDays(new Date(), 400)))) || []).filter(e => isRace(e) && isLongRace(sportOf(e.type), e.distance, e.name));
-      await setAthSet(a.id, 'phases', rebuildPhases(athSet(a.id, 'phases', {}), races.map(e => e.start_date_local.slice(0, 10)), t));
+      await savePhases(a.id, rebuildPhases(athSet(a.id, 'phases', {}), races.map(e => e.start_date_local.slice(0, 10)), t));
       status(races.length ? `Phasen für ${races.length} Rennen neu aufgebaut` : 'Phasen gelöscht (kein HM/Marathon eingetragen)'); renderCal(); } catch (e) { status(e.message, true); } };
   $('#calJump').onchange = e => { if (e.target.value) { S.cal.start = monday(parseYmd(e.target.value)); renderCal(); } };
   let evs, acts, set;
@@ -950,13 +992,14 @@ async function renderCal() {
   const match = matchPlan(evs, acts), linkedActs = new Set(Object.values(match).map(x => x.id)), actPlan = {}; Object.entries(match).forEach(([eid, x]) => actPlan[x.id] = S.evIndex[eid]);
   let h = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So', 'Woche'].map(x => `<div class="hd">${x}</div>`).join('');
   const phases = athSet(a.id, 'phases', {});
+  athStore(a.id).then(o => { if (JSON.stringify(o.data.phases || {}) !== JSON.stringify(phases)) setAthOpt(a.id, 'phases', phases).catch(() => {}); }).catch(() => {});
   for (let w = 0; w < weeks; w++) {
     const T = { pSec: 0, pTss: 0, sec: 0, m: 0, pT: 0, hT: 0 }, wk0 = addDays(start, w * 7), wk6 = addDays(wk0, 6), ph = PHASES[phases[ymd(wk0)]];
     h += `<div class="wkh" data-w="${ymd(wk0)}"${phAttr(ph)}><b>KW ${isoWeek(wk0)}</b><span class="t2">${wk0.getDate()}.${wk0.getMonth() + 1}. – ${wk6.getDate()}.${wk6.getMonth() + 1}.</span>
       <select class="phsel" data-phw="${ymd(wk0)}" title="Trainingsphase dieser Woche"><option value="">Phase …</option>${Object.entries(PHASES).map(([k, x]) => `<option value="${k}" ${phases[ymd(wk0)] === k ? 'selected' : ''}>${x.l}</option>`).join('')}</select></div>`;
     for (let i = 0; i < 7; i++) {
       const d = addDays(start, w * 7 + i), k = ymd(d), items = by[k] || [];
-      h += `<div data-day="${k}" data-w="${ymd(wk0)}"${phAttr(ph)} class="day ${k < today ? 'past' : ''} ${k === today ? 'today' : ''} ${items.length ? '' : 'empty-day'}"><div class="dh"><b><span class="wd">${WD[i]} </span>${d.getDate()}.${d.getMonth() + 1}.</b><span class="row" style="gap:4px">${(weeks > 1 && d.getDate() === 1) || (w === 0 && i === 0) ? MON[d.getMonth()] : ''}<button class="addr" data-r="${k}" title="Wettkampf eintragen">🏁</button><button class="add" data-d="${k}" title="Workout planen">+</button></span></div>`;
+      h += `<div data-day="${k}" data-w="${ymd(wk0)}"${phAttr(ph)} class="day ${k < today ? 'past' : ''} ${k === today ? 'today' : ''} ${items.length ? '' : 'empty-day'}"><div class="dh"><b class="dt"><span class="wd">${WD[i]}</span><span class="dn">${d.getDate()}.</span><span class="dm">${d.getMonth() + 1}.</span></b><span class="row" style="gap:4px"><i class="mo">${(weeks > 1 && d.getDate() === 1) || (w === 0 && i === 0) ? MON[d.getMonth()] : ''}</i><button class="addr" data-r="${k}" title="Wettkampf eintragen">${ICON.race}</button><button class="add" data-d="${k}" title="Workout planen">+</button></span></div><div class="evs">`;
       for (const it of items) {
         if (it.ev && isRace(it.ev)) {
           const e = it.ev, r = raceInfo(e);
@@ -975,7 +1018,7 @@ async function renderCal() {
           const mt = match[e.id], dk = e.start_date_local.slice(0, 10);
           const st = e.category !== 'WORKOUT' ? '' : mt ? compPill(compliance(e, mt)) : dk < today ? '<span class="pill" style="color:var(--warn)"><span class="dot" style="background:var(--warn)"></span>verpasst</span>' : '';
           h += `<div class="ev plan click ${mt || paired.has(e.id) ? 'done' : ''}" data-ev="${e.id}" data-drag="${e.id}" title="Details / bearbeiten · ziehen zum Verschieben">${e.category === 'WORKOUT' ? `<button class="x" data-del="${e.id}" title="Löschen">×</button>` : ''}
-            <div class="t"><span class="dot" style="background:${SPORTS[sp].color}"></span>${esc(e.name || e.category)}</div>${e.hide_from_athlete ? '<span class="pill" style="margin:3px 0">🔒 versteckt</span>' : ''}
+            <div class="t"><span class="dot" style="background:${SPORTS[sp].color}"></span>${esc(e.name || e.category)}</div>${e.hide_from_athlete ? '<span class="pill" style="margin:3px 0">${ICON.lock} versteckt</span>' : ''}
             <div class="m">${[e.moving_time ? fmtH(e.moving_time) : '', e.distance ? km(e.distance) + ' km' : ''].filter(Boolean).join(' · ')}</div>${planPills(e, sp, set, pm)}${st ? `<div class="tss">${st}</div>` : ''}</div>`;
         } else if (linkedActs.has(it.act.id)) { continue; // schon in der verknüpften Karte enthalten
         } else {
@@ -985,12 +1028,12 @@ async function renderCal() {
             <div class="tss"><span class="pill"><span class="dot" style="background:var(--s1)"></span>W ${n0(m.pTSS)}</span><span class="pill"><span class="dot" style="background:var(--s2)"></span>HR ${n0(m.hTSS)}</span>${actPlan[x.id] ? compPill(compliance(actPlan[x.id], x)) : ''}${feedbackPills(x)}</div></div>`;
         }
       }
-      h += '</div>';
+      h += `${items.length ? '' : '<div class="free">Frei</div>'}</div></div>`;
     }
     const wStart = addDays(start, w * 7), rel = addDays(wStart, -8);
-    h += `<div class="wk">${wStart > horizon() ? `<div class="r" style="color:var(--accent)"><span style="color:inherit">🔒 sichtbar ab</span><b>So ${rel.getDate()}.${rel.getMonth() + 1}.</b></div>` : ''}<div class="r"><span>Geplant</span><b>${fmtH(T.pSec)}${T.pTss ? ' · ' + T.pTss : ''}</b></div><div class="r"><span>Absolviert</span><b>${fmtH(T.sec)}</b></div>
+    h += `<div class="wk">${wStart > horizon() ? `<div class="r" style="color:var(--accent)"><span style="color:inherit">${ICON.lock} sichtbar ab</span><b>So ${rel.getDate()}.${rel.getMonth() + 1}.</b></div>` : ''}<div class="r"><span>Geplant</span><b>${fmtH(T.pSec)}${T.pTss ? ' · ' + T.pTss : ''}</b></div><div class="r"><span>Absolviert</span><b>${fmtH(T.sec)}</b></div>
       <div class="r"><span>Distanz</span><b>${km(T.m)} km</b></div><div class="r"><span>TSS Watt</span><b>${n0(T.pT)}</b></div><div class="r"><span>TSS HR</span><b>${n0(T.hT)}</b></div>
-      <div class="row" style="gap:4px;margin-top:2px"><button class="btn" data-copyw="${ymd(wStart)}" title="Woche kopieren">⧉ Kopieren</button><button class="btn" data-tplw="${ymd(wStart)}" title="Als Plan-Vorlage speichern">💾 Vorlage</button></div></div>`;
+      <div class="row" style="gap:4px;margin-top:2px"><button class="btn" data-copyw="${ymd(wStart)}" title="Woche kopieren">${ICON.copy} Kopieren</button><button class="btn" data-tplw="${ymd(wStart)}" title="Als Plan-Vorlage speichern">${ICON.save} Vorlage</button></div></div>`;
   }
   $('#cal').innerHTML = h;
   $$('.day .add').forEach(b => b.onclick = () => planDialog(b.dataset.d));
@@ -998,7 +1041,7 @@ async function renderCal() {
     const wk = sel.dataset.phw, ph = PHASES[sel.value], all = Object.assign({}, athSet(a.id, 'phases', {}));
     if (sel.value) all[wk] = sel.value; else delete all[wk];
     $$(`#cal [data-w="${wk}"]`).forEach(el => { if (ph) { el.dataset.ph = sel.value; el.style.setProperty('--ph', ph.c); } else { delete el.dataset.ph; el.style.removeProperty('--ph'); } });
-    try { await setAthSet(a.id, 'phases', all); } catch (e) { status(e.message, true); } });
+    try { await savePhases(a.id, all); } catch (e) { status(e.message, true); } });
   // Handy: Tippen auf einen leeren Tag plant direkt, Wischen wechselt die Woche
   if (PHONE) {
     $$('.day.empty-day').forEach(d => d.onclick = ev => { if (!ev.target.closest('button')) planDialog(d.dataset.day); });
@@ -1047,17 +1090,17 @@ function autoName(base, w) {
 async function planDialog(date, wid) {
   const a = cur(), pre = S.lib.find(w => w.id === wid);
   let sport = pre ? pre.sport : 'Run', edit = null, base = '', auto = false, q = '';
-  openDialog(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Workout planen</h2><button class="btn sm" id="plRace">🏁 Stattdessen Wettkampf</button></div>
+  openDialog(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Workout planen</h2><button class="btn sm" id="plRace">${ICON.race} Stattdessen Wettkampf</button></div>
     <div class="row" style="margin:12px 0"><label class="f">Athlet<select id="plAth">${S.athletes.map(x => `<option value="${esc(x.id)}" ${x.id === a?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
       <label class="f">Datum<input type="date" id="plDate" value="${date}"></label></div>
     <div class="sport-tabs" id="plSports">${Object.entries(SPORTS).map(([k, x]) => `<button class="chip ${k === sport ? 'on' : ''}" data-s="${k}">${x.icon} ${x.label}</button>`).join('')}</div>
     <div class="small t2" style="margin:10px 0 6px">Schnell erstellen</div><div id="plPref" class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"></div><div class="row" id="plQuick" style="gap:6px;flex-wrap:wrap"></div>
     <div id="plLen" class="row" style="margin-top:12px;gap:8px;align-items:center"></div>
-    <details id="plLib" style="margin-top:14px"${pre ? ' open' : ''}><summary class="small t2" style="cursor:pointer;padding:6px 0">📚 Aus deiner Bibliothek wählen</summary>
+    <details id="plLib" style="margin-top:14px"${pre ? ' open' : ''}><summary class="small t2" style="cursor:pointer;padding:6px 0">${ICON.book} Aus deiner Bibliothek wählen</summary>
     <input type="search" id="plQ" placeholder="🔍 Workout suchen …" style="width:100%;margin:6px 0"><div id="plList" class="pl-list"></div></details>
     <div id="plEd" style="margin-top:14px"></div><div id="plPrev" style="margin-top:8px"></div>
     <div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><span class="small t2">Oder Workout-Datei (.fit, .zwo, .erg, .mrc) direkt in den Kalender laden:</span>
-      <label class="btn sm">📂 Datei wählen<input type="file" id="plFile" accept="${FILE_ACCEPT}" hidden></label><span class="small muted" id="plFileRes"></span></div>
+      <label class="btn sm">${ICON.folder} Datei wählen<input type="file" id="plFile" accept="${FILE_ACCEPT}" hidden></label><span class="small muted" id="plFileRes"></span></div>
     <div class="row ed-foot" style="margin-top:16px;justify-content:space-between;gap:10px"><label class="row small t2"><input type="checkbox" id="plSaveLib">Auch in Bibliothek speichern</label>
       <div class="row"><button class="btn" onclick="closeDialog()">Abbrechen</button><button class="btn pri" id="plOk" disabled>In Kalender legen</button></div></div>`, () => {
     $('#dlg').classList.add('wide');
@@ -1142,7 +1185,7 @@ function renderLib() {
   const list = S.lib.filter(w => (words.length || w.sport === S.libSport) && words.every(x => w.name.toLowerCase().includes(x)));
   if (!list.some(w => w.id === S.sel)) S.sel = list[0]?.id || null;
   $('#view').innerHTML = `<div class="sport-tabs">${Object.entries(SPORTS).map(([k, s]) => `<button class="chip ${k === S.libSport ? 'on' : ''}" data-s="${k}">${s.icon} ${s.label} <small class="muted">${S.lib.filter(w => w.sport === k).length}</small></button>`).join('')}</div>
-    <div class="side-main ${S.libOpen && S.sel ? 'ed-open' : ''}"><div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">${SPORTS[S.libSport].label}</h3><div class="row" style="gap:6px"><label class="btn sm" title="Workout-Datei importieren (.fit, .zwo, .erg, .mrc)">📂 Import<input type="file" id="wFile" accept="${FILE_ACCEPT}" hidden></label><button class="btn sm pri" id="wNew">+ Neu</button></div></div>
+    <div class="side-main ${S.libOpen && S.sel ? 'ed-open' : ''}"><div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">${SPORTS[S.libSport].label}</h3><div class="row" style="gap:6px"><label class="btn sm" title="Workout-Datei importieren (.fit, .zwo, .erg, .mrc)">${ICON.folder} Import<input type="file" id="wFile" accept="${FILE_ACCEPT}" hidden></label><button class="btn sm pri" id="wNew">+ Neu</button></div></div>
       <input type="search" id="libQ" placeholder="🔍 Workout suchen (alle Sportarten) …" value="${esc(S.libQ || '')}" style="width:100%;margin-bottom:8px">
       ${list.map(w => { const t = totals(w, null); return `<div class="lib-item ${w.id === S.sel ? 'on' : ''}" data-id="${esc(w.id)}"><span>${words.length ? SPORTS[w.sport].icon + ' ' : ''}${esc(w.name)}</span><small>${t.sec ? fmtH(t.sec) : ''}</small></div>`; }).join('') || (words.length ? '<div class="muted small">Nichts gefunden.</div>' : '<div class="muted small">Noch keine Workouts.</div>')}</div>
       <div><button class="btn ed-back" id="edBack">‹ Alle Workouts</button><div id="editor"></div></div></div>`;
@@ -1292,8 +1335,28 @@ const ICON = {
   prof: SVG('<circle cx="12" cy="8" r="4"/><path d="M4 20.5c1.2-4 4.3-6 8-6s6.8 2 8 6"/>'),
   rest: SVG('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><path d="M15 3.5h3l-3 3.5h3"/>'),
   race: SVG('<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>'),
+  home: SVG('<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>'),
+  cal: SVG('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+  book: SVG('<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>'),
+  gauge: SVG('<path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="M12 17l4-5.5"/><circle cx="12" cy="17" r="1.2"/>'),
+  team: SVG('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.8.8 3 2.6 3.5 5.2"/>'),
+  gear: SVG('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'),
+  refresh: SVG('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/>'),
+  copy: SVG('<rect x="8" y="8" width="12.5" height="12.5" rx="2.5"/><path d="M16 8V5.5A2 2 0 0 0 14 3.5H5.5a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2H8"/>'),
+  save: SVG('<path d="M5 3.5h11l3.5 3.5v13.5H5z"/><path d="M8 3.5v5h7v-5M8 20.5v-6h8v6"/>'),
+  lock: SVG('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>'),
+  folder: SVG('<path d="M3.5 7a2 2 0 0 1 2-2H10l2 2.5h6.5a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'),
+  clip: SVG('<rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3"/>'),
+  plus: SVG('<path d="M12 5v14M5 12h14"/>'),
   bell: SVG('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
 };
+// Statische Knöpfe der Coach-App: Icons statt Emojis, Navigation mit Icons (am Handy unten)
+if (document.getElementById('tabs') && document.querySelector('aside')) {
+  const TI = { home: 'home', cal: 'cal', race: 'race', lib: 'book', ana: 'ana', thr: 'gauge' };
+  $$('#tabs button').forEach(b => b.innerHTML = `<span class="ti">${ICON[TI[b.dataset.v]]}</span><span class="tl">${b.textContent}</span>`);
+  $('#btnTeam').innerHTML = `${ICON.team}<span>Team-Übersicht</span>`; $('#btnKey').innerHTML = `${ICON.gear}<span>Einstellungen</span>`;
+  $('#btnRefresh').innerHTML = `${ICON.refresh}<span>Liste aktualisieren</span>`; $('#btnAddAth').innerHTML = `${ICON.plus}<span>Athlet hinzufügen</span>`;
+}
 const RACE_COL = { A: '#c8f560', B: '#5aa9ff', C: '#a0a8b8' };
 const prioTag = e => { const p = typeof e === 'string' ? e : raceInfo(e).prio; return `<span class="prio" style="background:${RACE_COL[p] || RACE_COL.A}">${p}</span>`; };
 // Alle Zonen (Pace, Puls, Leistung) mit denselben 6 Namen; mehr als 6 Zonen werden oben zu Zone 5b zusammengefasst
@@ -1309,7 +1372,7 @@ async function raceDialog(aid, date, e) {
   const r = e ? raceInfo(e) : { prio: 'A', goal: null, notes: '' }; let sport = e ? sportOf(e.type) : 'Run';
   if (sport === 'WeightTraining') sport = 'Run';
   const set = await sportSettings(aid).catch(() => null), thr = set?.Run?.threshold_pace, vdot = thr ? vo2(thr * 60) / 0.88 : null;
-  openDialog(`<h2>🏁 ${e ? 'Wettkampf bearbeiten' : 'Wettkampf eintragen'}</h2>
+  openDialog(`<h2>${ICON.race} ${e ? 'Wettkampf bearbeiten' : 'Wettkampf eintragen'}</h2>
     <div class="stack" style="margin-top:12px">
       <div class="row"><label class="f" style="flex:1">Name<input id="rcName" value="${esc(e?.name || '')}" placeholder="z.B. Köln Marathon"></label><label class="f">Datum<input type="date" id="rcDate" value="${date}"></label></div>
       <div class="row">
@@ -1343,7 +1406,7 @@ async function raceDialog(aid, date, e) {
       try { if (e) await iv('PUT', `athlete/${aid}/events/${e.id}`, body); else await iv('POST', `athlete/${aid}/events`, body);
         let msg = 'Wettkampf gespeichert';
         if (isLongRace(body.type, body.distance, name) && (!e || e.start_date_local.slice(0, 10) !== d)) {
-          await setAthSet(aid, 'phases', phasePlan(athSet(aid, 'phases', {}), d, ymd(new Date()))); msg += ' · Taper/Belastung/Deload im Kalender eingetragen'; }
+          await savePhases(aid, phasePlan(athSet(aid, 'phases', {}), d, ymd(new Date()))); msg += ' · Taper/Belastung/Deload im Kalender eingetragen'; }
         closeDialog(); status(msg); render(); } catch (err) { alert(err.message); }
     };
     if ($('#rcDel')) $('#rcDel').onclick = async () => { if (!confirm('Wettkampf löschen?')) return; try { await iv('DELETE', `athlete/${aid}/events/${e.id}`); closeDialog(); render(); } catch (err) { alert(err.message); } };
@@ -1504,8 +1567,8 @@ async function renderAna() {
   formProjection(a.id).then(pr => { if (stale(a.id) || !$('#ch-proj')) return;
     if (!pr) { $('#ch-proj').innerHTML = '<div class="muted small">Keine Fitnessdaten.</div>'; return; }
     chart($('#ch-proj'), [{ name: 'Fitness 6 Wochen (CTL)', color: 'var(--s1)', pts: pr.pts.map(p => ({ x: p.x, y: p.ctl })) }, { name: 'Belastung 7 Tage (ATL)', color: 'var(--s2)', pts: pr.pts.map(p => ({ x: p.x, y: p.atl })) },
-      { name: 'Form (TSB)', color: 'var(--s3)', pts: pr.pts.map(p => ({ x: p.x, y: p.tsb, label: pr.races.find(r => r.start_date_local.slice(0, 10) === ymd(p.x)) ? '🏁 Form' : null })) }], { yfmt: n0, w: 1100, h: 200 });
-    $('#projInfo').innerHTML = pr.raceForm.length ? pr.raceForm.slice(0, 3).map(r => `🏁 ${esc(r.race.name)}: Form ${formTxt(r.tsb)}, Fitness ${n0(r.ctl)}`).join(' · ') + ' <span class="muted">(Form +5 bis +25 gilt als frisch)</span>' : 'Kein Wettkampf eingetragen, Prognose 6 Wochen'; });
+      { name: 'Form (TSB)', color: 'var(--s3)', pts: pr.pts.map(p => ({ x: p.x, y: p.tsb, label: pr.races.find(r => r.start_date_local.slice(0, 10) === ymd(p.x)) ? 'Rennen · Form' : null })) }], { yfmt: n0, w: 1100, h: 200 });
+    $('#projInfo').innerHTML = pr.raceForm.length ? pr.raceForm.slice(0, 3).map(r => `${ICON.race} ${esc(r.race.name)}: Form ${formTxt(r.tsb)}, Fitness ${n0(r.ctl)}`).join(' · ') + ' <span class="muted">(Form +5 bis +25 gilt als frisch)</span>' : 'Kein Wettkampf eingetragen, Prognose 6 Wochen'; });
   const xr = [parseYmd(from), parseYmd(to)];
   // Karten
   { const r = cardDates('load'), Wk = weeks(r, inR(r));
@@ -2046,7 +2109,7 @@ async function renderTeam() {
       const cell = (l, v, c) => `<div><div class="small muted">${l}</div><div style="font-weight:600;font-size:17px;${c ? 'color:' + c : ''}">${v}</div></div>`;
       $('#tm-' + a.id).innerHTML = `<div class="g3" style="gap:10px">${cell('Fitness', n0(w.ctl))}${cell('Form', formTxt(w.ctl - w.atl))}${cell('TSS 7 Tage', n0(load7))}
         ${cell('Diese Woche', `${wk.filter(e => match[e.id]).length}/${wk.length}`)}${cell('Verpasst (7 T)', missed.length, missed.length ? 'var(--warn)' : '')}${cell('Ø Plan erfüllt', comps.length ? Math.round(comps.reduce((s, x) => s + x, 0) / comps.length) + ' %' : '–', comps.length ? compColor(comps.reduce((s, x) => s + x, 0) / comps.length) : '')}</div>
-        <div class="small t2" style="margin-top:10px">${race ? `🏁 ${prioTag(race)} ${esc(race.name)} in ${Math.round((parseYmd(race.start_date_local) - parseYmd(t)) / 864e5)} Tagen` : 'Kein Wettkampf geplant'}${rec && rec.level > 1 ? ` · ${rec.reasons.join(', ')}` : ''}</div>`;
+        <div class="small t2" style="margin-top:10px">${race ? `${ICON.race} ${prioTag(race)} ${esc(race.name)} in ${Math.round((parseYmd(race.start_date_local) - parseYmd(t)) / 864e5)} Tagen` : 'Kein Wettkampf geplant'}${rec && rec.level > 1 ? ` · ${rec.reasons.join(', ')}` : ''}</div>`;
     } catch (e) { $('#tm-' + a.id).innerHTML = `<span class="err small">${esc(e.message)}</span>`; }
   }));
 }
@@ -2059,7 +2122,7 @@ function evCopy(e, date, ext) {
 }
 const athOpts = sel => S.athletes.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
 function copyWeekDialog(aid, src) {
-  openDialog(`<h2>⧉ Woche kopieren</h2><div class="small muted">Quelle: Woche ab ${dLong(parseYmd(src))}. Kopiert werden geplante Workouts und Notizen, keine Wettkämpfe.</div>
+  openDialog(`<h2>${ICON.copy} Woche kopieren</h2><div class="small muted">Quelle: Woche ab ${dLong(parseYmd(src))}. Kopiert werden geplante Workouts und Notizen, keine Wettkämpfe.</div>
     <div class="row" style="margin:14px 0"><label class="f">Ziel-Athlet<select id="cwAth">${athOpts(aid)}</select></label>
       <label class="f">Ziel-Woche (beliebiger Tag)<input type="date" id="cwTo" value="${ymd(addDays(parseYmd(src), 7))}"></label>
       <label class="f">Wochen<input type="number" id="cwN" min="1" max="12" value="1"></label></div>
@@ -2079,7 +2142,7 @@ function copyWeekDialog(aid, src) {
   });
 }
 function saveTemplateDialog(aid, src) {
-  openDialog(`<h2>💾 Als Plan-Vorlage speichern</h2><div class="small muted">Ab Woche ${dLong(parseYmd(src))}. Gespeichert in deinem intervals.icu-Account, auf allen Geräten verfügbar.</div>
+  openDialog(`<h2>${ICON.save} Als Plan-Vorlage speichern</h2><div class="small muted">Ab Woche ${dLong(parseYmd(src))}. Gespeichert in deinem intervals.icu-Account, auf allen Geräten verfügbar.</div>
     <div class="row" style="margin:14px 0"><label class="f" style="flex:1">Name<input id="tpName" placeholder="z.B. Marathon-Aufbau 4 Wochen"></label><label class="f">Wochen<input type="number" id="tpN" min="1" max="16" value="1"></label></div>
     <div id="tpRes" class="small t2"></div>
     <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" onclick="closeDialog()">Abbrechen</button><button class="btn pri" id="tpOk">Speichern</button></div>`, () => {
@@ -2099,12 +2162,12 @@ function saveTemplateDialog(aid, src) {
 }
 function applyPlanDialog(aid) {
   const plans = S.store?.plans || [];
-  openDialog(`<h2>📋 Plan-Vorlage anwenden</h2>
+  openDialog(`<h2>${ICON.clip} Plan-Vorlage anwenden</h2>
     ${plans.length ? `<select id="apPlan" size="${Math.min(8, Math.max(3, plans.length))}" style="width:100%;margin-top:10px">${plans.map(p => `<option value="${p.id}">${esc(p.name)} · ${p.data.weeks || '?'} Wo · ${(p.data.items || []).length} Einträge</option>`).join('')}</select>
       <div class="row" style="margin:14px 0"><label class="f">Athlet<select id="apAth">${athOpts(aid)}</select></label><label class="f">Start (Woche ab)<input type="date" id="apFrom" value="${ymd(addDays(monday(new Date()), 7))}"></label></div>
       <div id="apRes" class="small t2"></div>
       <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn danger" id="apDel">Vorlage löschen</button><div class="row"><button class="btn" onclick="closeDialog()">Abbrechen</button><button class="btn pri" id="apOk">Anwenden</button></div></div>`
-      : '<p class="t2">Noch keine Vorlagen. Im Kalender bei einer Woche auf „💾 Vorlage“ klicken.</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDialog()">Schließen</button></div>'}`, () => {
+      : '<p class="t2">Noch keine Vorlagen. Im Kalender bei einer Woche auf „Vorlage“ klicken.</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDialog()">Schließen</button></div>'}`, () => {
     if (!plans.length) return;
     $('#apPlan').value = plans[0].id;
     $('#apOk').onclick = async () => {
