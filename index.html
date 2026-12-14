@@ -572,6 +572,11 @@ function flatten(w, set) {
   }
   return out;
 }
+// Geplante Distanz: von intervals, sonst aus den Schritten geschätzt (Zeit × Zielpace), nur Lauf
+function planDist(e, set) { if (e.distance) return { m: e.distance, est: false };
+  if (e.category !== 'WORKOUT' || sportOf(e.type) !== 'Run' || !set) return { m: 0, est: false };
+  try { return { m: totals(Object.assign({ sport: 'Run' }, parseWorkout('Run', e.description || '')), set).m || 0, est: true }; } catch { return { m: 0, est: false }; } }
+const planKmTxt = (e, set) => { const d = planDist(e, set); return d.m ? `${d.est ? '≈ ' : ''}${km(d.m)} km` : ''; };
 function totals(w, set) {
   if (SPORTS[w.sport].strength) return { sec: (w.dur || 0) * 60, m: 0, tss: null };
   let sec = 0, m = 0, tss = 0; for (const x of flatten(w, set)) { sec += x.sec; m += x.m; tss += x.sec * x.f * x.f / 36; }
@@ -1012,7 +1017,7 @@ async function renderCal() {
   let h = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So', 'Woche'].map(x => `<div class="hd">${x}</div>`).join('');
   const phases = athSet(a.id, 'phases', {});
   for (let w = 0; w < weeks; w++) {
-    const T = { pSec: 0, pTss: 0, sec: 0, m: 0, pT: 0, hT: 0 }, wk0 = addDays(start, w * 7), wk6 = addDays(wk0, 6), ph = PHASES[phases[ymd(wk0)]];
+    const T = { pSec: 0, pTss: 0, pM: 0, sec: 0, m: 0, pT: 0, hT: 0 }, wk0 = addDays(start, w * 7), wk6 = addDays(wk0, 6), ph = PHASES[phases[ymd(wk0)]];
     h += `<div class="wkh" data-w="${ymd(wk0)}"${phAttr(ph)}><b>KW ${isoWeek(wk0)}</b><span class="t2">${wk0.getDate()}.${wk0.getMonth() + 1}. – ${wk6.getDate()}.${wk6.getMonth() + 1}.</span>
       <select class="phsel" data-phw="${ymd(wk0)}" title="Trainingsphase dieser Woche"><option value="">Phase …</option>${Object.entries(PHASES).map(([k, x]) => `<option value="${k}" ${phases[ymd(wk0)] === k ? 'selected' : ''}>${x.l}</option>`).join('')}</select></div>`;
     for (let i = 0; i < 7; i++) {
@@ -1025,19 +1030,19 @@ async function renderCal() {
             <div class="m">${[e.distance ? km(e.distance) + ' km' : '', r.goal ? 'Ziel ' + fmtDur(r.goal) : '', r.goal && e.distance && sportOf(e.type) === 'Run' ? fmtPace(e.distance / r.goal) + '/km' : ''].filter(Boolean).join(' · ')}</div></div>`;
         } else if (it.ev && match[it.ev.id]) {
           // Erledigt: Vorgabe und gelaufene Einheit als eine Karte, Klick öffnet den Lauf mit Plan gegen Ist
-          const e = it.ev, x = match[e.id], m = metrics(x, set); T.pSec += e.moving_time || 0; T.pTss += e.icu_training_load || 0;
+          const e = it.ev, x = match[e.id], m = metrics(x, set); T.pSec += e.moving_time || 0; T.pTss += e.icu_training_load || 0; T.pM += planDist(e, set).m;
           T.sec += m.sec; T.m += m.dist; T.pT += m.pTSS || 0; T.hT += m.hTSS || 0;
           h += `<div class="ev done linked click" data-act="${esc(x.id)}" title="Erledigt: Plan gegen Ist ansehen"><div class="t"><span class="ok-check">✓</span>${esc(e.name || x.name)}</div>
             <div class="m">${[m.dist ? km(m.dist) + ' km' : '', fmtH(m.sec), m.sport === 'Run' && m.speed ? fmtPace(m.speed) + '/km' : ''].filter(Boolean).join(' · ')}</div>
-            <div class="m muted">Plan: ${[e.moving_time ? fmtH(e.moving_time) : '', e.distance ? km(e.distance) + ' km' : ''].filter(Boolean).join(' · ') || '–'}</div>
+            <div class="m muted">Plan: ${[e.moving_time ? fmtH(e.moving_time) : '', planKmTxt(e, set)].filter(Boolean).join(' · ') || '–'}</div>
             <div class="tss">${compPill(compliance(e, x))}<span class="pill"><span class="dot" style="background:var(--s1)"></span>W ${n0(m.pTSS)}</span><span class="pill"><span class="dot" style="background:var(--s2)"></span>HR ${n0(m.hTSS)}</span></div></div>`;
         } else if (it.ev) {
-          const e = it.ev, sp = sportOf(e.type); T.pSec += e.moving_time || 0; T.pTss += e.icu_training_load || 0;
+          const e = it.ev, sp = sportOf(e.type); T.pSec += e.moving_time || 0; T.pTss += e.icu_training_load || 0; if (e.category === 'WORKOUT') T.pM += planDist(e, set).m;
           const mt = match[e.id], dk = e.start_date_local.slice(0, 10);
           const st = e.category !== 'WORKOUT' ? '' : mt ? compPill(compliance(e, mt)) : dk < today ? '<span class="pill" style="color:var(--warn)"><span class="dot" style="background:var(--warn)"></span>verpasst</span>' : '';
           h += `<div class="ev plan click ${mt || paired.has(e.id) ? 'done' : ''}" data-ev="${e.id}" data-drag="${e.id}" title="Details / bearbeiten · ziehen zum Verschieben">${e.category === 'WORKOUT' ? `<button class="x" data-del="${e.id}" title="Löschen">×</button>` : ''}
-            <div class="t"><span class="dot" style="background:${SPORTS[sp].color}"></span>${esc(e.name || e.category)}</div>${e.hide_from_athlete ? '<span class="pill" style="margin:3px 0">${ICON.lock} versteckt</span>' : ''}
-            <div class="m">${[e.moving_time ? fmtH(e.moving_time) : '', e.distance ? km(e.distance) + ' km' : ''].filter(Boolean).join(' · ')}</div>${planPills(e, sp, set, pm)}${st ? `<div class="tss">${st}</div>` : ''}</div>`;
+            <div class="t"><span class="dot" style="background:${SPORTS[sp].color}"></span>${esc(e.name || e.category)}</div>${e.hide_from_athlete ? `<span class="pill" style="margin:3px 0">${ICON.lock} versteckt</span>` : ''}
+            <div class="m">${[e.moving_time ? fmtH(e.moving_time) : '', planKmTxt(e, set)].filter(Boolean).join(' · ')}</div>${planPills(e, sp, set, pm)}${st ? `<div class="tss">${st}</div>` : ''}</div>`;
         } else if (linkedActs.has(it.act.id)) { continue; // schon in der verknüpften Karte enthalten
         } else {
           const x = it.act, m = metrics(x, set); T.sec += m.sec; T.m += m.dist; T.pT += m.pTSS || 0; T.hT += m.hTSS || 0;
@@ -1050,7 +1055,7 @@ async function renderCal() {
     }
     const wStart = addDays(start, w * 7), rel = addDays(wStart, -8);
     h += `<div class="wk">${wStart > horizon() ? `<div class="r" style="color:var(--accent)"><span style="color:inherit">${ICON.lock} sichtbar ab</span><b>So ${rel.getDate()}.${rel.getMonth() + 1}.</b></div>` : ''}<div class="r"><span>Geplant</span><b>${fmtH(T.pSec)}${T.pTss ? ' · ' + T.pTss : ''}</b></div><div class="r"><span>Absolviert</span><b>${fmtH(T.sec)}</b></div>
-      <div class="r"><span>Distanz</span><b>${km(T.m)} km</b></div><div class="r"><span>TSS Watt</span><b>${n0(T.pT)}</b></div><div class="r"><span>TSS HR</span><b>${n0(T.hT)}</b></div>
+      <div class="r"><span>Distanz geplant</span><b>≈ ${km(T.pM)} km</b></div><div class="r"><span>Distanz</span><b>${km(T.m)} km</b></div><div class="r"><span>TSS Watt</span><b>${n0(T.pT)}</b></div><div class="r"><span>TSS HR</span><b>${n0(T.hT)}</b></div>
       <div class="row" style="gap:4px;margin-top:2px"><button class="btn" data-copyw="${ymd(wStart)}" title="Woche kopieren">${ICON.copy} Kopieren</button><button class="btn" data-tplw="${ymd(wStart)}" title="Als Plan-Vorlage speichern">${ICON.save} Vorlage</button></div></div>`;
   }
   $('#cal').innerHTML = h;
