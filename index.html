@@ -427,15 +427,15 @@ const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const isoWeek = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7)); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
 // Trainingsphasen je Woche (nur Coach-Ansicht), dezent eingefärbt
 const PHASES = { race: { l: 'Rennwoche', c: '#f5c84c' }, load: { l: 'Belastung', c: '#ff8a5c' }, deload: { l: 'Deload', c: '#4fb3d9' }, taper: { l: 'Taper', c: '#b18cff' } };
-// Standardstruktur vor HM/Marathon: Rennwoche, 2x Taper, davor immer 3 Wochen Belastung + 1 Woche Deload.
+// Standardstruktur vor HM/Marathon: Rennwoche, 1x Taper, davor immer 3 Wochen Belastung + 1 Woche Deload.
 // Rennwoche und Taper werden gesetzt, Belastung/Deload nur in Wochen ohne Phase; rückwärts bis zur aktuellen Woche oder zum vorherigen Rennen.
 function phasePlan(cur, raceYmd, todayYmd) {
   const out = Object.assign({}, cur), m0 = monday(parseYmd(todayYmd));
   for (let i = 0; i < 40; i++) {
     const wk = addDays(monday(parseYmd(raceYmd)), -7 * i), k = ymd(wk);
     if (wk < m0 || (i > 0 && cur[k] === 'race')) break;
-    const ph = i === 0 ? 'race' : i < 3 ? 'taper' : (i - 3) % 4 === 3 ? 'deload' : 'load';
-    if (i < 3 || !out[k]) out[k] = ph;
+    const ph = i === 0 ? 'race' : i === 1 ? 'taper' : (i - 2) % 4 === 3 ? 'deload' : 'load';
+    if (i < 2 || !out[k]) out[k] = ph;
   }
   return out;
 }
