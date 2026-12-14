@@ -435,7 +435,7 @@ function phasePlan(cur, raceYmd, todayYmd) {
     const wk = addDays(monday(parseYmd(raceYmd)), -7 * i), k = ymd(wk);
     if (wk < m0 || (i > 0 && cur[k] === 'race')) break;
     const ph = i === 0 ? 'race' : i === 1 ? 'taper' : (i - 2) % 4 === 3 ? 'deload' : 'load';
-    if (i < 2 || !out[k]) out[k] = ph;
+    if (i < 2 || !out[k] || out[k] === 'taper') out[k] = ph; // alte 2. Taperwoche wird beim Neu-Speichern ersetzt
   }
   return out;
 }
