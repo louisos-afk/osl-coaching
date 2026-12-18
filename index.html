@@ -1044,12 +1044,14 @@ async function renderRaces() {
   try { [evs, acts] = await Promise.all([events(a.id, ymd(addDays(now, -365)), ymd(addDays(now, 730))), activities(a.id, ymd(addDays(now, -365)), t)]); } catch (e) { status(e.message, true); return; }
   if (stale(a.id) || S.view !== 'race') return;
   const races = (evs || []).filter(isRace).sort((x, y) => x.start_date_local.localeCompare(y.start_date_local));
-  // Ergebnis = längste Einheit gleicher Sportart am Renntag
-  const result = e => (acts || []).filter(x => x.start_date_local.slice(0, 10) === e.start_date_local.slice(0, 10) && sportOf(x.type) === sportOf(e.type)).sort((x, y) => (y.distance || 0) - (x.distance || 0))[0];
+  // Ergebnis = längste Einheit gleicher Sportart am Renntag, beim Triathlon die Summe aller Einheiten des Tages
+  const result = e => { const day = (acts || []).filter(x => x.start_date_local.slice(0, 10) === e.start_date_local.slice(0, 10));
+    if (raceInfo(e).tri) return day.length ? { moving_time: day.reduce((a, x) => a + (x.moving_time || 0), 0), distance: day.reduce((a, x) => a + (x.distance || 0), 0) } : null;
+    return day.filter(x => sportOf(x.type) === sportOf(e.type)).sort((x, y) => (y.distance || 0) - (x.distance || 0))[0]; };
   const row = e => { const r = raceInfo(e), d = parseYmd(e.start_date_local), days = Math.round((d - parseYmd(t)) / 864e5), x = days < 0 && result(e), sp = sportOf(e.type);
-    const pace = (dist, sec) => dist && sec && sp === 'Run' ? ` · ${fmtPace(dist / sec)}/km` : '';
+    const pace = (dist, sec) => dist && sec && sp === 'Run' && !r.tri ? ` · ${fmtPace(dist / sec)}/km` : '';
     return `<div class="row click race-row" data-rc="${e.id}" style="justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)">
-      <span class="row" style="gap:10px;min-width:0">${prioTag(r.prio)}<span style="min-width:0"><b>${esc(e.name || 'Wettkampf')}</b><div class="small t2">${WD[(d.getDay() + 6) % 7]} ${dLong(d)}${e.distance ? ' · ' + km(e.distance) + ' km' : ''}</div></span></span>
+      <span class="row" style="gap:10px;min-width:0">${prioTag(r.prio)}<span style="min-width:0"><b>${esc(e.name || 'Wettkampf')}</b><div class="small t2">${WD[(d.getDay() + 6) % 7]} ${dLong(d)}${raceDistTxt(e)}</div></span></span>
       <span class="small" style="text-align:right;flex:none">${days >= 0 ? `<b>${days === 0 ? 'Heute' : days + ' Tage'}</b>${r.goal ? `<div class="t2">Ziel ${fmtDur(r.goal)}${pace(e.distance, r.goal)}</div>` : ''}`
         : x ? `<b>${fmtDur(x.moving_time || x.elapsed_time)}</b>${r.goal ? `<div class="t2">Ziel ${fmtDur(r.goal)}</div>` : `<div class="t2">${pace(x.distance, x.moving_time).slice(3)}</div>`}` : '<span class="muted">kein Ergebnis</span>'}</span></div>`; };
   const up = races.filter(e => e.start_date_local.slice(0, 10) >= t), past = races.filter(e => e.start_date_local.slice(0, 10) < t).reverse();
@@ -1124,7 +1126,7 @@ async function renderCal() {
   $('#calPlan').onclick = () => applyPlanDialog(a.id);
   $('#calPh').onclick = async () => {
     if (!confirm('Alle Phasen ab dieser Woche löschen und aus den eingetragenen Halbmarathon-/Marathon-Rennen neu aufbauen?')) return;
-    try { const t = ymd(new Date()), races = ((await events(a.id, t, ymd(addDays(new Date(), 400)))) || []).filter(e => isRace(e) && isLongRace(sportOf(e.type), e.distance, e.name));
+    try { const t = ymd(new Date()), races = ((await events(a.id, t, ymd(addDays(new Date(), 400)))) || []).filter(e => isRace(e) && raceLong(e));
       await savePhases(a.id, rebuildPhases(athSet(a.id, 'phases', {}), races.map(e => e.start_date_local.slice(0, 10)), t));
       status(races.length ? `Phasen für ${races.length} Rennen neu aufgebaut` : 'Phasen gelöscht (kein HM/Marathon eingetragen)'); renderCal(); } catch (e) { status(e.message, true); } };
   $('#calJump').onchange = e => { if (e.target.value) { S.cal.start = monday(parseYmd(e.target.value)); renderCal(); } };
@@ -1151,7 +1153,7 @@ async function renderCal() {
         if (it.ev && isRace(it.ev)) {
           const e = it.ev, r = raceInfo(e);
           h += `<div class="ev race click" data-ev="${e.id}" data-drag="${e.id}" title="Wettkampf"><div class="t">${prioTag(r.prio)} ${esc(e.name || 'Wettkampf')}</div>
-            <div class="m">${[e.distance ? km(e.distance) + ' km' : '', r.goal ? 'Ziel ' + fmtDur(r.goal) : '', r.goal && e.distance && sportOf(e.type) === 'Run' ? fmtPace(e.distance / r.goal) + '/km' : ''].filter(Boolean).join(' · ')}</div></div>`;
+            <div class="m">${[r.tri ? 'Triathlon ' + r.tri : e.distance ? km(e.distance) + ' km' : '', r.goal ? 'Ziel ' + fmtDur(r.goal) : '', r.goal && e.distance && !r.tri && sportOf(e.type) === 'Run' ? fmtPace(e.distance / r.goal) + '/km' : ''].filter(Boolean).join(' · ')}</div></div>`;
         } else if (it.ev && match[it.ev.id]) {
           // Erledigt: Vorgabe und gelaufene Einheit als eine Karte, Klick öffnet den Lauf mit Plan gegen Ist
           const e = it.ev, x = match[e.id], m = metrics(x, set); T.pSec += e.moving_time || 0; T.pTss += e.icu_training_load || 0; T.pM += planDist(e, set).m; tally(T, sportOf(e.type), e, set, x);
@@ -1576,10 +1578,16 @@ async function saveCheckin(id, date, label) {
 }
 const zoneLabel = (i, n) => n === 5 && i === 4 ? ['Zone 5', 'VO2max & Speed'] : ZONE6[i] || ['Zone ' + (i + 1), ''];
 
-function raceInfo(e) { const m = String(e.description || '').match(/^Zielzeit:\s*([\d:]+)/m); return { prio: (e.category || 'RACE_A').slice(5) || 'A', goal: m ? parseTime(m[1]) : null, notes: String(e.description || '').replace(/^Zielzeit:.*\n?/m, '').trim() }; }
-const RACE_DISTS = { Run: [[5000, '5 km'], [10000, '10 km'], [21097.5, 'Halbmarathon'], [42195, 'Marathon']], Ride: [[40000, '40 km'], [90000, '90 km'], [180000, '180 km']], Swim: [[1500, '1,5 km'], [1900, '1,9 km'], [3800, '3,8 km']] };
+// Triathlon-Rennen: intervals kennt keinen Triathlon-Typ, darum Zeile „Disziplin: Triathlon · <Distanz>“ in der Beschreibung
+function raceInfo(e) { const ds = String(e.description || ''), m = ds.match(/^Zielzeit:\s*([\d:]+)/m), t = ds.match(/^Disziplin: Triathlon(?: · (.+))?$/m);
+  return { prio: (e.category || 'RACE_A').slice(5) || 'A', goal: m ? parseTime(m[1]) : null, tri: t ? (t[1] || 'Triathlon').trim() : null, notes: ds.replace(/^Zielzeit:.*\n?/m, '').replace(/^Disziplin: Triathlon.*\n?/m, '').trim() }; }
+const raceDistTxt = e => { const r = raceInfo(e); return r.tri ? ' · Triathlon ' + r.tri : e.distance ? ' · ' + km(e.distance) + ' km' : ''; };
+// Rennen, vor denen automatisch Phasen gesetzt werden: HM/Marathon, Triathlon ab Mitteldistanz
+const raceLong = e => raceInfo(e).tri ? (e.distance || 0) >= 100000 : isLongRace(sportOf(e.type), e.distance, e.name);
+const RACE_DISTS = { Run: [[5000, '5 km'], [10000, '10 km'], [21097.5, 'Halbmarathon'], [42195, 'Marathon']], Ride: [[40000, '40 km'], [90000, '90 km'], [180000, '180 km']], Swim: [[1500, '1,5 km'], [1900, '1,9 km'], [3800, '3,8 km']],
+  Tri: [[25750, 'Sprint'], [51500, 'Olympisch'], [113000, 'Mitteldistanz'], [226000, 'Langdistanz']] };
 async function raceDialog(aid, date, e) {
-  const r = e ? raceInfo(e) : { prio: 'A', goal: null, notes: '' }; let sport = e ? sportOf(e.type) : 'Run';
+  const r = e ? raceInfo(e) : { prio: 'A', goal: null, notes: '' }; let sport = e ? (r.tri ? 'Tri' : sportOf(e.type)) : 'Run';
   if (sport === 'WeightTraining') sport = 'Run';
   const set = await sportSettings(aid).catch(() => null), thr = set?.Run?.threshold_pace, vdot = thr ? vo2(thr * 60) / 0.88 : null;
   openDialog(`<h2>${ICON.race} ${e ? 'Wettkampf bearbeiten' : 'Wettkampf eintragen'}</h2>
@@ -1587,7 +1595,7 @@ async function raceDialog(aid, date, e) {
       <div class="row"><label class="f" style="flex:1">Name<input id="rcName" value="${esc(e?.name || '')}" placeholder="z.B. Köln Marathon"></label><label class="f">Datum<input type="date" id="rcDate" value="${date}"></label></div>
       <div class="row">
         <label class="f">Priorität<div class="seg" id="rcPrio">${['A', 'B', 'C'].map(p => `<button data-p="${p}" class="${p === r.prio ? 'on' : ''}">${p}</button>`).join('')}</div></label>
-        <label class="f">Sportart<select id="rcSport">${['Run', 'Ride', 'Swim'].map(k => `<option value="${k}" ${k === sport ? 'selected' : ''}>${SPORTS[k].label}</option>`).join('')}</select></label>
+        <label class="f">Sportart<select id="rcSport">${['Run', 'Ride', 'Swim', 'Tri'].map(k => `<option value="${k}" ${k === sport ? 'selected' : ''}>${k === 'Tri' ? 'Triathlon' : SPORTS[k].label}</option>`).join('')}</select></label>
         <label class="f">Distanz (km)<input id="rcDist" type="number" step="any" value="${e?.distance ? +(e.distance / 1000).toFixed(3) : ''}" style="width:100px"></label>
         <label class="f">&nbsp;<select id="rcDistPre"><option value="">Strecke …</option></select></label>
         <label class="f">Zielzeit<input id="rcGoal" value="${r.goal ? fmtDur(r.goal) : ''}" placeholder="h:mm:ss" style="width:100px"></label></div>
@@ -1600,7 +1608,8 @@ async function raceDialog(aid, date, e) {
     $$('#rcPrio button').forEach(b => b.onclick = ev => { ev.preventDefault(); prio = b.dataset.p; $$('#rcPrio button').forEach(x => x.classList.toggle('on', x === b)); });
     const fillPre = () => { $('#rcDistPre').innerHTML = '<option value="">Strecke …</option>' + RACE_DISTS[$('#rcSport').value].map(([d, n]) => `<option value="${d}">${n}</option>`).join(''); };
     const info = () => { const d = parseFloat($('#rcDist').value) * 1000, g = parseTime($('#rcGoal').value), sp = $('#rcSport').value, out = [];
-      if (d && g) out.push(sp === 'Run' ? `Zielpace ${fmtPace(d / g)}/km` : sp === 'Swim' ? `Zielpace ${fmtPace(d / g, 100)}/100m` : `Ø ${(d / g * 3.6).toFixed(1).replace('.', ',')} km/h`);
+      if (sp === 'Tri') { const lb = RACE_DISTS.Tri.find(([x]) => Math.abs(x - d) < 1)?.[1]; if (lb) out.push(lb); }
+      else if (d && g) out.push(sp === 'Run' ? `Zielpace ${fmtPace(d / g)}/km` : sp === 'Swim' ? `Zielpace ${fmtPace(d / g, 100)}/100m` : `Ø ${(d / g * 3.6).toFixed(1).replace('.', ',')} km/h`);
       if (sp === 'Run' && d && vdot) { const t = predict(vdot, d); out.push(`Prognose aus aktueller Schwelle: ${fmtDur(t)} (${fmtPace(d / t)}/km)`); }
       $('#rcInfo').textContent = out.join(' · '); };
     fillPre(); info();
@@ -1610,12 +1619,13 @@ async function raceDialog(aid, date, e) {
     $('#rcSave').onclick = async () => {
       const d = $('#rcDate').value, name = $('#rcName').value.trim(); if (!d || !name) return alert('Name und Datum angeben.');
       const g = parseTime($('#rcGoal').value), dist = parseFloat($('#rcDist').value);
-      const body = { category: 'RACE_' + prio, type: $('#rcSport').value, name, start_date_local: d + 'T00:00:00', hide_from_athlete: false,
-        description: (g ? `Zielzeit: ${fmtDur(g)}\n` : '') + $('#rcNotes').value.trim() };
+      const sp = $('#rcSport').value, triLb = sp === 'Tri' ? (RACE_DISTS.Tri.find(([x]) => Math.abs(x - dist * 1000) < 1)?.[1] || (dist ? km(dist * 1000) + ' km' : '')) : '';
+      const body = { category: 'RACE_' + prio, type: sp === 'Tri' ? 'Run' : sp, name, start_date_local: d + 'T00:00:00', hide_from_athlete: false,
+        description: (sp === 'Tri' ? `Disziplin: Triathlon${triLb ? ' · ' + triLb : ''}\n` : '') + (g ? `Zielzeit: ${fmtDur(g)}\n` : '') + $('#rcNotes').value.trim() };
       if (dist) body.distance = dist * 1000;
       try { if (e) await iv('PUT', `athlete/${aid}/events/${e.id}`, body); else await iv('POST', `athlete/${aid}/events`, body);
         let msg = 'Wettkampf gespeichert';
-        if (isLongRace(body.type, body.distance, name) && (!e || e.start_date_local.slice(0, 10) !== d)) {
+        if (raceLong(body) && (!e || e.start_date_local.slice(0, 10) !== d)) {
           await savePhases(aid, phasePlan(athSet(aid, 'phases', {}), d, ymd(new Date()))); msg += ' · Taper/Belastung/Deload im Kalender eingetragen'; }
         closeDialog(); status(msg); render(); } catch (err) { alert(err.message); }
     };
