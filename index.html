@@ -651,7 +651,7 @@ function tssLine(p, sport) {
   if (!p) return '';
   const pill = (c, l, v) => `<span class="pill"><span class="dot" style="background:${c}"></span>${l} ${v == null ? '–' : Math.round(v)}</span>`;
   return `<div class="row" style="gap:6px;margin:6px 0"><span class="small t2">Prognose TSS</span><span class="${pc}">${pill('var(--s1)', 'Watt', p.watt)}</span>${pill('var(--s2)', 'HR', p.hr)}${pill('var(--s3)', 'Pace', p.pace)}${p.avgHr ? `<span class="small muted">Ø HF ≈ ${Math.round(p.avgHr)} bpm</span>` : ''}</div>
-    ${p.watt == null ? `<div class="small muted ${pc}">Watt-TSS: CP/FTP unter „Schwellen“ eintragen.</div>` : ''}${p.hr == null ? '<div class="small muted">HR-TSS: LTHR und HFmax unter „Schwellen“ eintragen.</div>' : ''}`;
+    ${p.watt == null && sport === 'Ride' ? '<div class="small muted">Watt-TSS: FTP unter „Schwellen“ eintragen.</div>' : ''}${p.hr == null ? '<div class="small muted">HR-TSS: LTHR und HFmax unter „Schwellen“ eintragen.</div>' : ''}`;
 }
 function stepTargetText(sport, st, set) {
   const m = st.mode || 'pct', thr = thrFor(set, sport), per = perOf(sport), unit = sport === 'Swim' ? '/100m' : '/km', cfg = set && set[sport === 'Swim' ? 'Swim' : sport === 'Ride' ? 'Ride' : 'Run'];
@@ -1871,7 +1871,7 @@ async function renderThr() {
     const rows = [];
     if (sg.cs) rows.push(['Schwellenpace', `${fmtPace(sg.cs)}/km`, 'Critical Speed aus der Pace-Kurve', () => { $('#rPace').value = fmtPace(sg.cs); }]);
     if (sg.tFromVdot) rows.push(['Schwellenpace (VDOT)', `${fmtPace(sg.tFromVdot)}/km`, `VDOT ${sg.vdot.toFixed(1)} aus Bestzeiten ${sg.races.map(x => x.n + ' ' + fmtDur(x.t)).join(', ')}`, () => { $('#rPace').value = fmtPace(sg.tFromVdot); }]);
-    if (sg.cp) rows.push(['CP Laufen', `${sg.cp} W`, `eFTP von intervals.icu${sg.p20 ? ` · beste 20 min ${sg.p20} W` : ''}${sg.p60 ? ` · 60 min ${sg.p60} W` : ''}`, () => { $('#rStryd').checked = true; $('#rFtpBox').style.display = ''; $('#rFtp').value = sg.cp; }]);
+    if (sg.cp && runPower(set)) rows.push(['CP Laufen', `${sg.cp} W`, `eFTP von intervals.icu${sg.p20 ? ` · beste 20 min ${sg.p20} W` : ''}${sg.p60 ? ` · 60 min ${sg.p60} W` : ''}`, () => { $('#rStryd').checked = true; $('#rFtpBox').style.display = ''; $('#rFtp').value = sg.cp; }]);
     if (sg.rideFtp) rows.push(['FTP Rad', `${sg.rideFtp} W`, 'eFTP von intervals.icu', () => { $('#bFtp').value = sg.rideFtp; }]);
     $('#sugBox').innerHTML = rows.length ? `<div class="tbl-wrap"><table>${rows.map((r, i) => `<tr><td>${r[0]}</td><td class="num"><b>${r[1]}</b></td><td class="small muted" style="white-space:normal">${r[2]}</td><td><button class="btn sm" data-sug="${i}">Übernehmen</button></td></tr>`).join('')}</table></div>
       <div class="small muted">„Übernehmen“ trägt den Wert oben ein, gespeichert wird erst mit „Speichern“. Ohne harte Einheiten in den letzten 90 Tagen fallen die Werte zu niedrig aus.</div>` : '<div class="small muted">Noch zu wenig Daten.</div>';
@@ -2112,9 +2112,9 @@ async function focusCard(el, { aidPath, acts, set, from, to, grey }) {
   const coachSide = aidPath !== '0' && typeof athSet === 'function' && S.store;
   const want = (coachSide && athSet(aidPath, 'focusBasis', null)) || opts.data.focusBasis;
   const basis = want === 'power' && powerOk ? 'power' : 'pace';
-  el.innerHTML = `<div class="row" style="justify-content:space-between;gap:8px;margin-bottom:6px"><span class="small t2">Basis</span>
+  el.innerHTML = `<div class="row ${R?.ftp > 0 ? '' : 'pw'}" style="justify-content:space-between;gap:8px;margin-bottom:6px"><span class="small t2">Basis</span>
       <div class="seg" id="fcBasis"><button data-b="pace" class="${basis === 'pace' ? 'on' : ''}">Pace</button><button data-b="power" class="${basis === 'power' ? 'on' : ''}" ${powerOk ? '' : 'disabled title="Braucht Leistungsdaten und CP aus derselben Quelle"'}>Leistung</button></div></div>
-    ${powerOk ? '' : '<div class="small muted" style="margin-bottom:6px">Leistung ist erst wählbar, wenn Leistungsdaten und ein CP aus derselben Quelle vorliegen (z. B. Stryd mit Stryd-CP).</div>'}
+    ${powerOk || !(R?.ftp > 0) ? '' : '<div class="small muted" style="margin-bottom:6px">Leistung ist erst wählbar, wenn Leistungsdaten und ein CP aus derselben Quelle vorliegen (z. B. Stryd mit Stryd-CP).</div>'}
     <div id="fcBody"><div class="small muted"><span class="spin"></span> Berechne Zeit in den Zonen …</div></div>`;
   $$('#fcBasis button', el).forEach(b => b.onclick = async () => { if (b.disabled || b.classList.contains('on')) return;
     let ok = false;

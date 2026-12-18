@@ -637,6 +637,8 @@ function stepTargetText(sport, st, set) {
   if (sport === 'Ride') return `${Math.round(thr * st.lo / 100)}–${Math.round(thr * st.hi / 100)} W`;
   return `${fmtPace(thr * st.hi / 100, per)}–${fmtPace(thr * st.lo / 100, per)}${unit}`;
 }
+const runPower = set => !!(set?.Run?.ftp > 0);
+const pwFlag = id => { if (id === (S.cur || S.me?.id)) document.body.classList.toggle('nopw', !runPower(S.settings[id])); };
 async function sportSettings(id, force) {
   if (S.settings[id] && !force) { pwFlag(id); return S.settings[id]; }
   const [list, prof] = await Promise.all([iv('GET', `athlete/${id}/sport-settings`), iv('GET', `athlete/${id}`).catch(() => null)]); const o = { rest: prof?.icu_resting_hr || null };
@@ -1023,9 +1025,9 @@ async function focusCard(el, { aidPath, acts, set, from, to, grey }) {
   const coachSide = aidPath !== '0' && typeof athSet === 'function' && S.store;
   const want = (coachSide && athSet(aidPath, 'focusBasis', null)) || opts.data.focusBasis;
   const basis = want === 'power' && powerOk ? 'power' : 'pace';
-  el.innerHTML = `<div class="row" style="justify-content:space-between;gap:8px;margin-bottom:6px"><span class="small t2">Basis</span>
+  el.innerHTML = `<div class="row ${R?.ftp > 0 ? '' : 'pw'}" style="justify-content:space-between;gap:8px;margin-bottom:6px"><span class="small t2">Basis</span>
       <div class="seg" id="fcBasis"><button data-b="pace" class="${basis === 'pace' ? 'on' : ''}">Pace</button><button data-b="power" class="${basis === 'power' ? 'on' : ''}" ${powerOk ? '' : 'disabled title="Braucht Leistungsdaten und CP aus derselben Quelle"'}>Leistung</button></div></div>
-    ${powerOk ? '' : '<div class="small muted" style="margin-bottom:6px">Leistung ist erst wählbar, wenn Leistungsdaten und ein CP aus derselben Quelle vorliegen (z. B. Stryd mit Stryd-CP).</div>'}
+    ${powerOk || !(R?.ftp > 0) ? '' : '<div class="small muted" style="margin-bottom:6px">Leistung ist erst wählbar, wenn Leistungsdaten und ein CP aus derselben Quelle vorliegen (z. B. Stryd mit Stryd-CP).</div>'}
     <div id="fcBody"><div class="small muted"><span class="spin"></span> Berechne Zeit in den Zonen …</div></div>`;
   $$('#fcBasis button', el).forEach(b => b.onclick = async () => { if (b.disabled || b.classList.contains('on')) return;
     let ok = false;
