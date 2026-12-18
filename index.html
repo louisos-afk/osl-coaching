@@ -290,6 +290,7 @@ input[type=date]{min-height:36px}
 /* Tag: Datum, Inhalt (Desktop unverändert, am Handy Kachel links wie in der Athleten-App) */
 .phc{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;font-size:11px;letter-spacing:.04em;color:var(--ph);border:1px solid color-mix(in srgb,var(--ph) 55%,transparent);background:color-mix(in srgb,var(--ph) 14%,transparent);vertical-align:1px}
 .sm-l{display:none}
+.nopw .pw{display:none!important}
 .pweeks{display:flex;flex-direction:column;gap:10px;margin-top:10px}.pwh{display:flex;justify-content:space-between;margin-bottom:4px}
 .pwd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.pwc{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:5px;min-height:46px;font-size:11.5px;display:flex;flex-direction:column;gap:3px}
 .pwi{line-height:1.25;overflow-wrap:anywhere}.pwi.note{font-style:italic;color:var(--t2)}.pwi .spi .ic{width:12px;height:12px}
@@ -643,13 +644,14 @@ function planPills(e, sp, set, pm) {
   if (e.category !== 'WORKOUT' || SPORTS[sp].strength) return e.icu_training_load ? `<div class="tss"><span class="pill">TSS ${e.icu_training_load}</span></div>` : '';
   const w = Object.assign({ sport: sp }, parseWorkout(sp, e.description)); const p = w.blocks.length ? predictTSS(w, set, sp === 'Run' ? pm : null) : null;
   const pl = (c, l, v) => v == null ? '' : `<span class="pill" title="Prognose"><span class="dot" style="background:${c}"></span>${l} ${Math.round(v)}</span>`;
-  return `<div class="tss">${p ? pl('var(--s1)', 'W', p.watt) + pl('var(--s2)', 'HR', p.hr) : ''}${e.icu_training_load ? pl('var(--s3)', 'icu', e.icu_training_load) : ''}</div>`;
+  return `<div class="tss">${p ? pl('var(--s1)', 'W', p.watt).replace('class="pill"', `class="pill ${sp === 'Ride' ? '' : 'pw'}"`) + pl('var(--s2)', 'HR', p.hr) : ''}${e.icu_training_load ? pl('var(--s3)', 'icu', e.icu_training_load) : ''}</div>`;
 }
-function tssLine(p) {
+function tssLine(p, sport) {
+  const pc = sport === 'Ride' ? '' : 'pw';
   if (!p) return '';
   const pill = (c, l, v) => `<span class="pill"><span class="dot" style="background:${c}"></span>${l} ${v == null ? '–' : Math.round(v)}</span>`;
-  return `<div class="row" style="gap:6px;margin:6px 0"><span class="small t2">Prognose TSS</span>${pill('var(--s1)', 'Watt', p.watt)}${pill('var(--s2)', 'HR', p.hr)}${pill('var(--s3)', 'Pace', p.pace)}${p.avgHr ? `<span class="small muted">Ø HF ≈ ${Math.round(p.avgHr)} bpm</span>` : ''}</div>
-    ${p.watt == null ? '<div class="small muted">Watt-TSS: CP/FTP unter „Schwellen“ eintragen.</div>' : ''}${p.hr == null ? '<div class="small muted">HR-TSS: LTHR und HFmax unter „Schwellen“ eintragen.</div>' : ''}`;
+  return `<div class="row" style="gap:6px;margin:6px 0"><span class="small t2">Prognose TSS</span><span class="${pc}">${pill('var(--s1)', 'Watt', p.watt)}</span>${pill('var(--s2)', 'HR', p.hr)}${pill('var(--s3)', 'Pace', p.pace)}${p.avgHr ? `<span class="small muted">Ø HF ≈ ${Math.round(p.avgHr)} bpm</span>` : ''}</div>
+    ${p.watt == null ? `<div class="small muted ${pc}">Watt-TSS: CP/FTP unter „Schwellen“ eintragen.</div>` : ''}${p.hr == null ? '<div class="small muted">HR-TSS: LTHR und HFmax unter „Schwellen“ eintragen.</div>' : ''}`;
 }
 function stepTargetText(sport, st, set) {
   const m = st.mode || 'pct', thr = thrFor(set, sport), per = perOf(sport), unit = sport === 'Swim' ? '/100m' : '/km', cfg = set && set[sport === 'Swim' ? 'Swim' : sport === 'Ride' ? 'Ride' : 'Run'];
@@ -828,11 +830,14 @@ function saveWorkout(w) {
   clearTimeout(pending[w.id]); status('Speichert …');
   pending[w.id] = setTimeout(async () => { try { await iv('PUT', `athlete/0/workouts/${w.id}`, wPayload(w)); status('Gespeichert'); } catch (e) { status('Speichern fehlgeschlagen: ' + e.message, true); } }, 700);
 }
+// Stryd-/Laufleistungsdaten nur zeigen, wenn eine Lauf-CP gesetzt ist (Standard: aus). Rad-Watt sind davon unabhängig.
+const runPower = set => !!(set?.Run?.ftp > 0);
+const pwFlag = id => { if (id === (S.cur || S.me?.id)) document.body.classList.toggle('nopw', !runPower(S.settings[id])); };
 async function sportSettings(id, force) {
-  if (S.settings[id] && !force) return S.settings[id];
+  if (S.settings[id] && !force) { pwFlag(id); return S.settings[id]; }
   const [list, prof] = await Promise.all([iv('GET', `athlete/${id}/sport-settings`), iv('GET', `athlete/${id}`).catch(() => null)]); const o = { rest: prof?.icu_resting_hr || null };
   for (const s of list || []) for (const t of ['Run', 'Ride', 'Swim']) if ((s.types || []).includes(t) && !o[t]) o[t] = s;
-  return S.settings[id] = o;
+  S.settings[id] = o; pwFlag(id); return o;
 }
 // Aktivitaeten mit Cache je Zeitraum
 // Phasen-Notizen (eine NOTE je Woche, external_id "osl-phase:<Montag>") nicht als Termine zeigen, nur ihre Phase merken
@@ -1066,7 +1071,7 @@ async function renderHome() {
     const thr = set.Run?.threshold_pace;
     $('#kpis').innerHTML = [
       ['Fitness (CTL)', n0(w.ctl), '', `Belastung ${n0(w.atl)} · Form ${n0(w.ctl - w.atl)}`],
-      ['TSS 7 Tage · Watt', n0(sum('pTSS')), '', set.Run?.ftp ? `CP ${set.Run.ftp} W` : '<span class="err">Lauf-CP fehlt</span>'],
+      ['TSS 7 Tage · Watt', n0(sum('pTSS')), '', `CP ${set.Run?.ftp} W`, 'pw'],
       ['TSS 7 Tage · HR', n0(sum('hTSS')), '', `LTHR ${set.Run?.lthr || '–'} bpm`],
       ['Umfang 7 Tage', km(sum('dist')), 'km', fmtH(sum('sec'))],
       ['Schwellenpace', fmtPace(thr), '/km', thr ? `VDOT ≈ ${(vo2(thr * 60) / 0.88).toFixed(1)}` : ''],
@@ -1074,7 +1079,7 @@ async function renderHome() {
         : ['Nächster Wettkampf', '–', '', '<span class="muted">Im Reiter Rennen eintragen</span>'],
       ...((c => c ? [['Check-in heute', `<span style="color:${c[3]}">${c[0]}</span>`, '', 'vom Athleten']] : [])(checkinOf((well || []).find(x => x.id === to)))),
       ...(recov ? [['Erholung', `<span class="dot" style="width:14px;height:14px;background:${AMPEL[recov.level]}"></span>`, ` ${AMPEL_TXT[recov.level]}`, esc(recov.reasons.join(' · '))]] : []),
-    ].map(([l, v, u, d]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}<small>${u}</small></div><div class="d">${d}</div></div>`).join('');
+    ].map(([l, v, u, d, c]) => `<div class="kpi ${c || ''}"><div class="l">${l}</div><div class="v">${v}<small>${u}</small></div><div class="d">${d}</div></div>`).join('');
     const rec = [...acts].sort((x, y) => y.start_date_local.localeCompare(x.start_date_local)).slice(0, 8);
     $('#recent').innerHTML = rec.length ? actTable(rec, set) : '<div class="muted">Keine Einheiten in den letzten 4 Wochen.</div>';
     const plan = (evs || []).filter(e => e.category === 'WORKOUT' || isRace(e));
@@ -1086,10 +1091,11 @@ async function renderHome() {
   } catch (e) { status(e.message, true); }
 }
 function actTable(list, set) {
-  return `<table><tr><th>Datum</th><th>Einheit</th><th class="num">km</th><th class="num">Zeit</th><th class="num">Pace</th><th class="num">HF</th><th class="num">W</th><th class="num">TSS W</th><th class="num">TSS HR</th><th class="num">m/Schlag</th><th>Feedback</th></tr>
+  const wc = runPower(set) || list.some(x => sportOf(x.type) === 'Ride') ? 'num' : 'num pw';
+  return `<table><tr><th>Datum</th><th>Einheit</th><th class="num">km</th><th class="num">Zeit</th><th class="num">Pace</th><th class="num">HF</th><th class="${wc}">W</th><th class="${wc}">TSS W</th><th class="num">TSS HR</th><th class="num">m/Schlag</th><th>Feedback</th></tr>
     ${list.map(x => { const m = metrics(x, set); return `<tr class="click" data-act="${esc(x.id)}"><td>${dShort(parseYmd(x.start_date_local))}</td><td><span class="dot" style="background:${SPORTS[m.sport].color}"></span> ${esc(x.name || x.type)}</td>
       <td class="num">${m.dist ? km(m.dist) : '–'}</td><td class="num">${fmtH(m.sec)}</td><td class="num">${m.sport === 'Run' ? fmtPace(m.speed) : '–'}</td><td class="num">${n0(m.hr)}</td>
-      <td class="num">${n0(m.np)}</td><td class="num">${n0(m.pTSS)}</td><td class="num">${n0(m.hTSS)}</td><td class="num">${m.efPace ? n2(m.efPace) : '–'}</td><td>${feedbackPills(x)}</td></tr>`; }).join('')}</table>`;
+      <td class="${wc}">${n0(m.np)}</td><td class="${wc}">${n0(m.pTSS)}</td><td class="num">${n0(m.hTSS)}</td><td class="num">${m.efPace ? n2(m.efPace) : '–'}</td><td>${feedbackPills(x)}</td></tr>`; }).join('')}</table>`;
 }
 
 // =============== Kalender ===============
@@ -1146,7 +1152,7 @@ async function renderCal() {
           h += `<div class="ev done linked click" style="--sc:${SPORTS[sportOf(e.type)].color}" data-act="${esc(x.id)}" title="Erledigt: Plan gegen Ist ansehen"><div class="t"><span class="spi" style="color:${SPORTS[sportOf(e.type)].color}">${SPORTS[sportOf(e.type)].icon}</span><span class="ok-check">✓</span>${esc(e.name || x.name)}</div>
             <div class="m">${[m.dist ? km(m.dist) + ' km' : '', fmtH(m.sec), m.sport === 'Run' && m.speed ? fmtPace(m.speed) + '/km' : ''].filter(Boolean).join(' · ')}</div>
             <div class="m muted">Plan: ${[e.moving_time ? fmtH(e.moving_time) : '', planKmTxt(e, set)].filter(Boolean).join(' · ') || '–'}</div>
-            <div class="tss">${compPill(compliance(e, x))}<span class="pill"><span class="dot" style="background:var(--s1)"></span>W ${n0(m.pTSS)}</span><span class="pill"><span class="dot" style="background:var(--s2)"></span>HR ${n0(m.hTSS)}</span></div></div>`;
+            <div class="tss">${compPill(compliance(e, x))}<span class="pill ${m.sport === 'Ride' ? '' : 'pw'}"><span class="dot" style="background:var(--s1)"></span>W ${n0(m.pTSS)}</span><span class="pill"><span class="dot" style="background:var(--s2)"></span>HR ${n0(m.hTSS)}</span></div></div>`;
         } else if (it.ev) {
           const e = it.ev, sp = sportOf(e.type); T.pSec += e.moving_time || 0; T.pTss += e.icu_training_load || 0; if (e.category === 'WORKOUT') { T.pM += planDist(e, set).m; tally(T, sp, e, set, null); }
           const mt = match[e.id], dk = e.start_date_local.slice(0, 10);
@@ -1159,7 +1165,7 @@ async function renderCal() {
           const x = it.act, m = metrics(x, set); T.sec += m.sec; T.m += m.dist; T.pT += m.pTSS || 0; T.hT += m.hTSS || 0; tally(T, m.sport, null, set, x);
           h += `<div class="ev click" style="--sc:${SPORTS[m.sport].color}" data-act="${esc(x.id)}" title="Details"><div class="t"><span class="spi" style="color:${SPORTS[m.sport].color}">${SPORTS[m.sport].icon}</span>${esc(x.name || x.type)}</div>
             <div class="m">${[m.dist ? km(m.dist) + ' km' : '', fmtH(m.sec), m.sport === 'Run' && m.speed ? fmtPace(m.speed) + '/km' : ''].filter(Boolean).join(' · ')}</div>
-            <div class="tss"><span class="pill"><span class="dot" style="background:var(--s1)"></span>W ${n0(m.pTSS)}</span><span class="pill"><span class="dot" style="background:var(--s2)"></span>HR ${n0(m.hTSS)}</span>${actPlan[x.id] ? compPill(compliance(actPlan[x.id], x)) : ''}${feedbackPills(x)}</div></div>`;
+            <div class="tss"><span class="pill ${m.sport === 'Ride' ? '' : 'pw'}"><span class="dot" style="background:var(--s1)"></span>W ${n0(m.pTSS)}</span><span class="pill"><span class="dot" style="background:var(--s2)"></span>HR ${n0(m.hTSS)}</span>${actPlan[x.id] ? compPill(compliance(actPlan[x.id], x)) : ''}${feedbackPills(x)}</div></div>`;
         }
       }
       h += `${items.length ? '' : '<div class="free">Frei</div>'}</div></div>`;
@@ -1167,7 +1173,7 @@ async function renderCal() {
     const wStart = addDays(start, w * 7), rel = addDays(wStart, -8);
     h += `<div class="wk">${wStart > horizon() ? `<div class="r" style="color:var(--accent)"><span style="color:inherit">${ICON.lock} sichtbar ab</span><b>So ${rel.getDate()}.${rel.getMonth() + 1}.</b></div>` : ''}<div class="r"><span>Geplant</span><b>${fmtH(Object.values(T.sp).reduce((x, v) => x + v.p, 0) || T.pSec)}${T.pTss ? ' · ' + T.pTss : ''}</b></div><div class="r"><span>Absolviert</span><b>${fmtH(T.sec)}</b></div>
       ${Object.keys(SPORTS).filter(k => T.sp[k]).map(k => { const v = T.sp[k], d = x => k === 'Swim' ? Math.round(x).toLocaleString('de-DE') : km(x), u = k === 'Swim' ? 'm' : 'km';
-        return `<div class="wsp" title="${SPORTS[k].label}: absolviert / geplant"><span style="color:${SPORTS[k].color}">${SPORTS[k].icon}</span><b>${fmtH(v.sec)} / ${fmtH(v.p)}</b>${!SPORTS[k].strength && (v.m || v.pm) ? `<span></span><small>${d(v.m)} / ${v.pm ? '≈ ' + d(v.pm) : '–'} ${u}</small>` : ''}</div>`; }).join('')}<div class="r"><span>TSS Watt</span><b>${n0(T.pT)}</b></div><div class="r"><span>TSS HR</span><b>${n0(T.hT)}</b></div>
+        return `<div class="wsp" title="${SPORTS[k].label}: absolviert / geplant"><span style="color:${SPORTS[k].color}">${SPORTS[k].icon}</span><b>${fmtH(v.sec)} / ${fmtH(v.p)}</b>${!SPORTS[k].strength && (v.m || v.pm) ? `<span></span><small>${d(v.m)} / ${v.pm ? '≈ ' + d(v.pm) : '–'} ${u}</small>` : ''}</div>`; }).join('')}<div class="r ${T.sp.Ride ? '' : 'pw'}"><span>TSS Watt</span><b>${n0(T.pT)}</b></div><div class="r"><span>TSS HR</span><b>${n0(T.hT)}</b></div>
       <div class="row" style="gap:4px;margin-top:2px"><button class="btn" data-copyw="${ymd(wStart)}" title="Woche kopieren">${ICON.copy} Kopieren</button><button class="btn" data-tplw="${ymd(wStart)}" title="Als Plan-Vorlage speichern">${ICON.save} Vorlage</button></div></div>`;
   }
   $('#cal').innerHTML = h;
@@ -1241,7 +1247,7 @@ async function planDialog(date, wid) {
     $('#dlg').classList.add('wide');
     const prev = async () => { if (!edit) { $('#plPrev').innerHTML = ''; return; }
       const aid = $('#plAth').value, set = await sportSettings(aid).catch(() => null), t = totals(edit, set);
-      $('#plPrev').innerHTML = thrWarn(missingThr([edit.sport], set), S.athletes.find(x => x.id === aid)?.name) + `<div class="small t2">${[t.sec ? 'ca. ' + fmtH(t.sec) : '', t.m ? km(t.m) + ' km' : ''].filter(Boolean).join(' · ')}</div>${SPORTS[edit.sport].strength ? '' : tssLine(predictTSS(edit, set, edit.sport === 'Run' ? await powerModel(aid) : null)) + zoneMix(edit, set)}`; };
+      $('#plPrev').innerHTML = thrWarn(missingThr([edit.sport], set), S.athletes.find(x => x.id === aid)?.name) + `<div class="small t2">${[t.sec ? 'ca. ' + fmtH(t.sec) : '', t.m ? km(t.m) + ' km' : ''].filter(Boolean).join(' · ')}</div>${SPORTS[edit.sport].strength ? '' : tssLine(predictTSS(edit, set, edit.sport === 'Run' ? await powerModel(aid) : null), edit.sport) + zoneMix(edit, set)}`; };
     const pick = (w, isQuick) => {
       edit = JSON.parse(JSON.stringify(w)); edit.id = isQuick ? 'q' + Date.now().toString(36) : w.id; base = w.name; auto = isQuick; qName = isQuick ? w.name : null;
       if (auto) edit.name = autoName(base, edit);
@@ -1473,7 +1479,7 @@ function mountEditor(box, w, o = {}) {
     if (!sp.strength) { const fl = flatten(w, set), t = totals(w, set), max = Math.max(1.2, ...fl.map(x => x.f));
       h = `<div class="profile">${fl.map(x => `<div style="flex:${Math.max(x.sec, 1)};height:${Math.max(6, x.f / max * 100)}%;background:${sp.color};opacity:${0.35 + 0.65 * Math.min(1, x.f / max)}"></div>`).join('')}</div>
         <div class="small t2">${a && thr ? `Für ${esc(a.name)}: ` : ''}${t.sec ? 'ca. ' + fmtH(t.sec) : ''}${t.m ? ' · ' + km(t.m) + ' km' : ''}${!thr && w.sport !== 'Ride' ? ' · Schwelle fehlt' : ''}</div>
-        ${tssLine(predictTSS(w, set, w.sport === 'Run' && aid ? await powerModel(aid) : null))}${zoneMix(w, set)}<div style="height:6px"></div>` + h; }
+        ${tssLine(predictTSS(w, set, w.sport === 'Run' && aid ? await powerModel(aid) : null), w.sport)}${zoneMix(w, set)}<div style="height:6px"></div>` + h; }
     const p = K('prev'); if (p) p.innerHTML = h;
   }
 }
@@ -1658,8 +1664,8 @@ async function openActivity(aid, act) {
   const set = await sportSettings(aid).catch(() => ({})), m = metrics(act, set), sp = SPORTS[m.sport];
   $('#dlg').classList.add('wide');
   const kp = [['Distanz', m.dist ? km(m.dist) + ' km' : '–'], ['Zeit', fmtDur(m.sec)], ['Pace', m.sport === 'Run' ? fmtPace(m.speed) + '/km' : m.speed ? (m.speed * 3.6).toFixed(1).replace('.', ',') + ' km/h' : '–'],
-    ['Ø HF', act.average_heartrate ? `${n0(act.average_heartrate)} bpm` : '–'], ['Max HF', act.max_heartrate ? `${n0(act.max_heartrate)} bpm` : '–'], ['NP · Ø W', m.np ? `${n0(m.np)} · ${n0(m.avgW)} W` : '–'],
-    ['TSS Watt', n0(m.pTSS)], ['TSS HR', n0(m.hTSS)], ['TSS Pace', n0(m.paceTSS)], ['Watt / Schlag', n2(m.efW)], ['Meter / Schlag', n2(m.efPace)],
+    ['Ø HF', act.average_heartrate ? `${n0(act.average_heartrate)} bpm` : '–'], ['Max HF', act.max_heartrate ? `${n0(act.max_heartrate)} bpm` : '–'], ...(m.sport === 'Ride' || runPower(set) ? [['NP · Ø W', m.np ? `${n0(m.np)} · ${n0(m.avgW)} W` : '–']] : []),
+    ...(m.sport === 'Ride' || runPower(set) ? [['TSS Watt', n0(m.pTSS)]] : []), ['TSS HR', n0(m.hTSS)], ['TSS Pace', n0(m.paceTSS)], ...(m.sport === 'Ride' || runPower(set) ? [['Watt / Schlag', n2(m.efW)]] : []), ['Meter / Schlag', n2(m.efPace)],
     ['Entkopplung', act.decoupling != null ? act.decoupling.toFixed(1).replace('.', ',') + ' %' : '–'], ['Höhenmeter', act.total_elevation_gain ? n0(act.total_elevation_gain) + ' m' : '–'], ['Kadenz', act.average_cadence ? n0(act.average_cadence * (m.sport === 'Run' ? 2 : 1)) + (m.sport === 'Run' ? ' spm' : ' rpm') : '–'],
     ...(m.sport === 'Run' ? ecoKpis(act).filter(k => k[0] !== 'Kadenz') : [])];
   openDialog(`<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2>${sp.icon} ${esc(act.name || act.type)}</h2>
@@ -1678,7 +1684,7 @@ async function openActivity(aid, act) {
     const charts = [];
     if (g('velocity_smooth')) charts.push(['Pace', 'var(--s3)', downsample(time, g('velocity_smooth'), 400, 15).filter(p => p.y > 0.5), m.sport === 'Run' ? v => fmtPace(v) : v => (v * 3.6).toFixed(1)]);
     if (g('heartrate')) charts.push(['Herzfrequenz', 'var(--s2)', downsample(time, g('heartrate')), n0]);
-    if (g('watts')) charts.push(['Leistung (W)', 'var(--s1)', downsample(time, g('watts'), 400, 10), n0]);
+    if (g('watts') && (m.sport === 'Ride' || runPower(set))) charts.push(['Leistung (W)', 'var(--s1)', downsample(time, g('watts'), 400, 10), n0]);
     if (g('altitude')) charts.push(['Höhe (m)', 'var(--muted)', downsample(time, g('altitude')), n0]);
     $('#actCharts').innerHTML = charts.length ? charts.map((c, i) => `<div><div class="small t2" style="margin-bottom:4px">${c[0]}</div><div id="ac${i}"></div></div>`).join('') : '<div class="muted small">Keine Verlaufsdaten.</div>';
     charts.forEach((c, i) => chart($('#ac' + i), [{ name: c[0], color: c[1], pts: c[2] }], { xnum: true, yfmt: c[3], h: 150, w: 920 }));
@@ -1746,16 +1752,16 @@ async function renderAna() {
   const trend = k => { if (!half) return ''; const [x, y] = half.map(h => avg(h, k)); if (!x || !y) return ''; const p = (y / x - 1) * 100; return `${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(1).replace('.', ',')} % im Zeitraum`; };
   const sumP = W.reduce((s, x) => s + x.p, 0), sumH = W.reduce((s, x) => s + x.h, 0);
   $('#ana').innerHTML = `<div class="card" style="margin-bottom:16px"><h3>Trainingsfokus</h3><div id="focusBox"></div></div><div class="kpis">
-      <div class="kpi"><div class="l">TSS Watt (gesamt)</div><div class="v">${n0(sumP)}</div><div class="d">Ø ${n0(sumP / W.length)} / Woche</div></div>
+      <div class="kpi pw"><div class="l">TSS Watt (gesamt)</div><div class="v">${n0(sumP)}</div><div class="d">Ø ${n0(sumP / W.length)} / Woche</div></div>
       <div class="kpi"><div class="l">TSS HR (gesamt)</div><div class="v">${n0(sumH)}</div><div class="d">Ø ${n0(sumH / W.length)} / Woche</div></div>
       <div class="kpi"><div class="l">Umfang</div><div class="v">${km(W.reduce((s, x) => s + x.m, 0))}<small>km</small></div><div class="d">${fmtH(W.reduce((s, x) => s + x.sec, 0))} · ${ms.length} Einheiten</div></div>
-      <div class="kpi"><div class="l">Ø Watt pro Schlag</div><div class="v">${n2(avg(runs, 'efW'))}</div><div class="d">${trend('efW')}</div></div>
+      <div class="kpi pw"><div class="l">Ø Watt pro Schlag</div><div class="v">${n2(avg(runs, 'efW'))}</div><div class="d">${trend('efW')}</div></div>
       <div class="kpi"><div class="l">Ø Meter pro Schlag</div><div class="v">${n2(avg(runs, 'efPace'))}</div><div class="d">${trend('efPace')}</div></div></div>
-    ${!set.Run?.ftp ? `<div class="card" style="margin-bottom:16px;border-color:var(--s2)">Für TSS aus Watt fehlt die Lauf-CP (FTP). <button class="btn sm" id="toThr">Unter Schwellen eintragen</button></div>` : ''}
+
     <div class="card" style="margin-bottom:16px"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Formprognose mit geplanten Workouts</h3><span class="small muted" id="projInfo"></span></div><div id="ch-proj"><span class="spin"></span></div></div>
     <div class="g2">${['load', 'fit', 'efW', 'efP'].map(k => `<div class="card">${cardHead(k)}<div id="ch-${k}"></div></div>`).join('')}</div>
     <h2 style="font-size:16px;margin:28px 0 12px">Laufökonomie (Stryd)</h2><div id="ecoBox"></div>
-    <div class="card" style="margin-top:16px"><h3>Leistungskurve Laufen</h3><div id="pcBox"></div></div>
+    <div class="card pw" style="margin-top:16px"><h3>Leistungskurve Laufen</h3><div id="pcBox"></div></div>
     <div class="card" style="margin-top:16px">${cardHead('tbl')}<div class="tbl-wrap tall" id="ch-tbl"></div></div>`;
   focusCard($('#focusBox'), { aidPath: a.id, acts, set, from, to, grey: S.range.preset ? ['6M', '1J', '2J'].includes(S.range.preset) : (parseYmd(to) - parseYmd(from)) / 864e5 + 1 > 91 });
   ecoCards($('#ecoBox'), acts.filter(x => x.start_date_local.slice(0, 10) >= from && x.start_date_local.slice(0, 10) <= to), 'g2', [parseYmd(from), parseYmd(to)], set);
@@ -1770,7 +1776,7 @@ async function renderAna() {
   // Karten
   { const r = cardDates('load'), Wk = weeks(r, inR(r));
     const wx = x => x.x < xr[0] ? xr[0] : x.x; // erste Woche am Zeitraumbeginn zeigen
-    chart($('#ch-load'), [{ name: 'TSS Watt', color: 'var(--s1)', pts: Wk.map(x => ({ x: wx(x), y: x.p })) }, { name: 'TSS HR', color: 'var(--s2)', pts: Wk.map(x => ({ x: wx(x), y: x.h })) }, { name: 'TSS Pace', color: 'var(--s3)', pts: Wk.map(x => ({ x: wx(x), y: x.pa })) }], { dots: true, xfmt: d => `KW ab ${dShort(d)}`, yfmt: n0, xr }); }
+    chart($('#ch-load'), [...(runPower(set) ? [{ name: 'TSS Watt', color: 'var(--s1)', pts: Wk.map(x => ({ x: wx(x), y: x.p })) }] : []), { name: 'TSS HR', color: 'var(--s2)', pts: Wk.map(x => ({ x: wx(x), y: x.h })) }, { name: 'TSS Pace', color: 'var(--s3)', pts: Wk.map(x => ({ x: wx(x), y: x.pa })) }], { dots: true, xfmt: d => `KW ab ${dShort(d)}`, yfmt: n0, xr }); }
   { const [f, t] = cardDates('fit'), wl = (well || []).filter(x => x.ctl != null && x.id >= f && x.id <= t);
     chart($('#ch-fit'), [{ name: 'Fitness 6 Wochen (CTL)', color: 'var(--s1)', pts: wl.map(x => ({ x: parseYmd(x.id), y: x.ctl })) }, { name: 'Belastung 7 Tage (ATL)', color: 'var(--s2)', pts: wl.map(x => ({ x: parseYmd(x.id), y: x.atl })) }], { yfmt: n0, xr }); }
   const roll = (arr, k) => arr.map((m, i) => { const w = arr.slice(Math.max(0, i - 4), i + 1).map(x => x[k]).filter(v => v != null); return { x: m.date, y: w.length ? w.reduce((s, v) => s + v, 0) / w.length : null }; });
@@ -1831,7 +1837,8 @@ async function renderThr() {
   $('#view').innerHTML = `<div class="g3">
     <div class="card stack"><h3>🏃 Laufen</h3>
       <label class="f">Schwellenpace (min:s pro km)<input id="rPace" value="${R.threshold_pace ? fmtPace(R.threshold_pace) : ''}" placeholder="4:00"></label>
-      <label class="f">CP / Lauf-FTP (Watt, z.B. Stryd CP)<input type="number" id="rFtp" value="${R.ftp || ''}" style="width:100%"></label>
+      <label class="row small" style="gap:8px"><input type="checkbox" id="rStryd" ${R.ftp > 0 ? 'checked' : ''}>Läuft mit Stryd (Laufleistung anzeigen)</label>
+      <label class="f" id="rFtpBox" style="${R.ftp > 0 ? '' : 'display:none'}">Stryd CP (Watt)<input type="number" id="rFtp" value="${R.ftp || ''}" style="width:100%"></label>
       <div class="g2" style="gap:10px"><label class="f">LTHR (bpm)<input type="number" id="rLthr" value="${R.lthr || ''}" style="width:100%"></label>
       <label class="f">HFmax (bpm)<input type="number" id="rMax" value="${R.max_hr || ''}" style="width:100%"></label></div>
       <button class="btn pri" style="align-self:flex-start" data-save="Run" ${R.id ? '' : 'disabled'}>Speichern</button></div>
@@ -1864,17 +1871,19 @@ async function renderThr() {
     const rows = [];
     if (sg.cs) rows.push(['Schwellenpace', `${fmtPace(sg.cs)}/km`, 'Critical Speed aus der Pace-Kurve', () => { $('#rPace').value = fmtPace(sg.cs); }]);
     if (sg.tFromVdot) rows.push(['Schwellenpace (VDOT)', `${fmtPace(sg.tFromVdot)}/km`, `VDOT ${sg.vdot.toFixed(1)} aus Bestzeiten ${sg.races.map(x => x.n + ' ' + fmtDur(x.t)).join(', ')}`, () => { $('#rPace').value = fmtPace(sg.tFromVdot); }]);
-    if (sg.cp) rows.push(['CP Laufen', `${sg.cp} W`, `eFTP von intervals.icu${sg.p20 ? ` · beste 20 min ${sg.p20} W` : ''}${sg.p60 ? ` · 60 min ${sg.p60} W` : ''}`, () => { $('#rFtp').value = sg.cp; }]);
+    if (sg.cp) rows.push(['CP Laufen', `${sg.cp} W`, `eFTP von intervals.icu${sg.p20 ? ` · beste 20 min ${sg.p20} W` : ''}${sg.p60 ? ` · 60 min ${sg.p60} W` : ''}`, () => { $('#rStryd').checked = true; $('#rFtpBox').style.display = ''; $('#rFtp').value = sg.cp; }]);
     if (sg.rideFtp) rows.push(['FTP Rad', `${sg.rideFtp} W`, 'eFTP von intervals.icu', () => { $('#bFtp').value = sg.rideFtp; }]);
     $('#sugBox').innerHTML = rows.length ? `<div class="tbl-wrap"><table>${rows.map((r, i) => `<tr><td>${r[0]}</td><td class="num"><b>${r[1]}</b></td><td class="small muted" style="white-space:normal">${r[2]}</td><td><button class="btn sm" data-sug="${i}">Übernehmen</button></td></tr>`).join('')}</table></div>
       <div class="small muted">„Übernehmen“ trägt den Wert oben ein, gespeichert wird erst mit „Speichern“. Ohne harte Einheiten in den letzten 90 Tagen fallen die Werte zu niedrig aus.</div>` : '<div class="small muted">Noch zu wenig Daten.</div>';
     $$('[data-sug]').forEach(b => b.onclick = () => { rows[+b.dataset.sug][3](); status('Eingetragen, mit „Speichern“ bestätigen'); });
   });
   const put = async (type, body) => { const s = set[type]; try { await iv('PUT', `athlete/${a.id}/sport-settings/${s.id}`, body); status('Gespeichert'); S.actCache = {}; await sportSettings(a.id, true); } catch (e) { status(e.message, true); } };
+  $('#rStryd').onchange = e => { $('#rFtpBox').style.display = e.target.checked ? '' : 'none'; };
   $$('[data-save]').forEach(b => b.onclick = () => {
     const t = b.dataset.save, num = id => { const v = $(id).value.trim(); return v ? +v : null; };
     if (t === 'Run') { const p = parseTime($('#rPace').value); if ($('#rPace').value && !p) return alert('Pace als m:ss eingeben.');
-      put('Run', { threshold_pace: p ? 1000 / p : null, ftp: num('#rFtp'), lthr: num('#rLthr'), max_hr: num('#rMax') }); }
+      if ($('#rStryd').checked && !num('#rFtp')) return alert('Stryd CP in Watt eintragen.');
+      put('Run', { threshold_pace: p ? 1000 / p : null, ftp: $('#rStryd').checked ? num('#rFtp') : null, lthr: num('#rLthr'), max_hr: num('#rMax') }); }
     if (t === 'Ride') put('Ride', { ftp: num('#bFtp'), lthr: num('#bLthr'), max_hr: num('#bMax') });
     if (t === 'Swim') { const p = parseTime($('#sPace').value); if (!p) return alert('Pace als m:ss eingeben.'); put('Swim', { threshold_pace: 100 / p }); }
   });

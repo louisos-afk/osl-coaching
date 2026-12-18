@@ -291,6 +291,7 @@ input[type=date]{min-height:36px}
 /* Tag: Datum, Inhalt (Desktop unverändert, am Handy Kachel links wie in der Athleten-App) */
 .phc{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;font-size:11px;letter-spacing:.04em;color:var(--ph);border:1px solid color-mix(in srgb,var(--ph) 55%,transparent);background:color-mix(in srgb,var(--ph) 14%,transparent);vertical-align:1px}
 .sm-l{display:none}
+.nopw .pw{display:none!important}
 .pweeks{display:flex;flex-direction:column;gap:10px;margin-top:10px}.pwh{display:flex;justify-content:space-between;margin-bottom:4px}
 .pwd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.pwc{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:5px;min-height:46px;font-size:11.5px;display:flex;flex-direction:column;gap:3px}
 .pwi{line-height:1.25;overflow-wrap:anywhere}.pwi.note{font-style:italic;color:var(--t2)}.pwi .spi .ic{width:12px;height:12px}
@@ -637,10 +638,10 @@ function stepTargetText(sport, st, set) {
   return `${fmtPace(thr * st.hi / 100, per)}–${fmtPace(thr * st.lo / 100, per)}${unit}`;
 }
 async function sportSettings(id, force) {
-  if (S.settings[id] && !force) return S.settings[id];
+  if (S.settings[id] && !force) { pwFlag(id); return S.settings[id]; }
   const [list, prof] = await Promise.all([iv('GET', `athlete/${id}/sport-settings`), iv('GET', `athlete/${id}`).catch(() => null)]); const o = { rest: prof?.icu_resting_hr || null };
   for (const s of list || []) for (const t of ['Run', 'Ride', 'Swim']) if ((s.types || []).includes(t) && !o[t]) o[t] = s;
-  return S.settings[id] = o;
+  S.settings[id] = o; pwFlag(id); return o;
 }
 const isPhaseNote = e => String(e.external_id || '').startsWith('osl-phase:');
 async function events(id, from, to) { const r = await iv('GET', `athlete/${id}/events?oldest=${from}&newest=${to}`); (r || []).forEach(e => S.evIndex[e.id] = e);
@@ -1445,9 +1446,9 @@ async function renderAna() {
   $('#anaBody').innerHTML = `<h2 class="sec">Trainingsfokus</h2><div class="card" id="anaFocus"></div>
     <h2 class="sec">Fitness und Belastung</h2><div class="card"><div class="small muted" style="margin-bottom:8px"><b style="color:var(--s1)">Fitness</b> ist deine durchschnittliche Trainingsbelastung der letzten 6 Wochen, <b style="color:var(--s2)">Belastung</b> die der letzten 7 Tage. Liegt die Belastung über der Fitness, trainierst du mehr als gewohnt: Die Fitness steigt, du bist aber müder. Liegt sie darunter, erholst du dich und wirst frischer.</div><div id="anaFit"></div></div>
     <h2 class="sec">Effizienz</h2><div class="card"><h3>Meter pro Herzschlag</h3><div class="small muted" style="margin:-6px 0 8px">Wie weit du pro Herzschlag kommst. Steigt der Wert, wirst du fitter.</div><div id="anaEfP"></div></div>
-    <div class="card" style="margin-top:12px"><h3>Watt pro Herzschlag</h3><div class="small muted" style="margin:-6px 0 8px">Leistung pro Herzschlag (Stryd). Steigt der Wert, wirst du fitter.</div><div id="anaEfW"></div></div>
+    <div class="card pw" style="margin-top:12px"><h3>Watt pro Herzschlag</h3><div class="small muted" style="margin:-6px 0 8px">Leistung pro Herzschlag (Stryd). Steigt der Wert, wirst du fitter.</div><div id="anaEfW"></div></div>
     <h2 class="sec">Laufstil (Stryd)</h2><div id="anaEco"></div>
-    <h2 class="sec">Leistungskurve</h2><div class="card" id="anaPc"></div>`;
+    <div class="pw"><h2 class="sec">Leistungskurve</h2><div class="card" id="anaPc"></div></div>`;
   chart($('#anaFit'), [{ name: 'Fitness (6 Wochen)', color: 'var(--s1)', pts: wl.map(x => ({ x: parseYmd(x.id), y: x.ctl })) }, { name: 'Belastung (7 Tage)', color: 'var(--s2)', pts: wl.map(x => ({ x: parseYmd(x.id), y: x.atl })) }], { yfmt: n0, xr });
   for (const [el, k, c] of [['#anaEfP', 'efPace', 'var(--s3)'], ['#anaEfW', 'efW', 'var(--s1)']]) { const rs = runs.filter(r => r[k]);
     chart($(el), [{ name: 'Einzelner Lauf', color: c, scatter: true, pts: rs.map(r => ({ x: r.date, y: r[k], label: r.name })) }, { name: 'Ø 5 Läufe', color: c, pts: roll(rs, k) }], { yfmt: n2, empty: 'Keine Daten im Zeitraum.', xr }); }

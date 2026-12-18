@@ -400,9 +400,9 @@ async function renderAna() {
   $('#anaBody').innerHTML = `<h2 class="sec">Trainingsfokus</h2><div class="card" id="anaFocus"></div>
     <h2 class="sec">Fitness und Belastung</h2><div class="card"><div class="small muted" style="margin-bottom:8px"><b style="color:var(--s1)">Fitness</b> ist deine durchschnittliche Trainingsbelastung der letzten 6 Wochen, <b style="color:var(--s2)">Belastung</b> die der letzten 7 Tage. Liegt die Belastung über der Fitness, trainierst du mehr als gewohnt: Die Fitness steigt, du bist aber müder. Liegt sie darunter, erholst du dich und wirst frischer.</div><div id="anaFit"></div></div>
     <h2 class="sec">Effizienz</h2><div class="card"><h3>Meter pro Herzschlag</h3><div class="small muted" style="margin:-6px 0 8px">Wie weit du pro Herzschlag kommst. Steigt der Wert, wirst du fitter.</div><div id="anaEfP"></div></div>
-    <div class="card" style="margin-top:12px"><h3>Watt pro Herzschlag</h3><div class="small muted" style="margin:-6px 0 8px">Leistung pro Herzschlag (Stryd). Steigt der Wert, wirst du fitter.</div><div id="anaEfW"></div></div>
+    <div class="card pw" style="margin-top:12px"><h3>Watt pro Herzschlag</h3><div class="small muted" style="margin:-6px 0 8px">Leistung pro Herzschlag (Stryd). Steigt der Wert, wirst du fitter.</div><div id="anaEfW"></div></div>
     <h2 class="sec">Laufstil (Stryd)</h2><div id="anaEco"></div>
-    <h2 class="sec">Leistungskurve</h2><div class="card" id="anaPc"></div>`;
+    <div class="pw"><h2 class="sec">Leistungskurve</h2><div class="card" id="anaPc"></div></div>`;
   chart($('#anaFit'), [{ name: 'Fitness (6 Wochen)', color: 'var(--s1)', pts: wl.map(x => ({ x: parseYmd(x.id), y: x.ctl })) }, { name: 'Belastung (7 Tage)', color: 'var(--s2)', pts: wl.map(x => ({ x: parseYmd(x.id), y: x.atl })) }], { yfmt: n0, xr });
   for (const [el, k, c] of [['#anaEfP', 'efPace', 'var(--s3)'], ['#anaEfW', 'efW', 'var(--s1)']]) { const rs = runs.filter(r => r[k]);
     chart($(el), [{ name: 'Einzelner Lauf', color: c, scatter: true, pts: rs.map(r => ({ x: r.date, y: r[k], label: r.name })) }, { name: 'Ø 5 Läufe', color: c, pts: roll(rs, k) }], { yfmt: n2, empty: 'Keine Daten im Zeitraum.', xr }); }
