@@ -842,6 +842,12 @@ async function sportSettings(id, force) {
 }
 // Aktivitaeten mit Cache je Zeitraum
 // Phasen-Notizen (eine NOTE je Woche, external_id "osl-phase:<Montag>") nicht als Termine zeigen, nur ihre Phase merken
+// Einstellungen für die Athleten-App: eine NOTE am 3.1.2000 im Kalender des Athleten (die Athleten-App liest sie mit seinem Schlüssel)
+const CFG_DAY = '2000-01-03', CFG_ID = 'osl-cfg';
+async function saveAthCfg(aid, patch) {
+  const cfg = Object.assign({}, athSet(aid, 'appCfg', {}), patch); await setAthSet(aid, 'appCfg', cfg); if (patch.bar) await setAthSet(aid, 'barMetric', patch.bar);
+  await iv('POST', `athlete/${aid}/events/bulk?upsert=true`, [{ category: 'NOTE', external_id: CFG_ID, name: 'OSL-Coaching Einstellungen', description: JSON.stringify(cfg), start_date_local: CFG_DAY + 'T00:00:00', hide_from_athlete: false }]);
+}
 const isPhaseNote = e => String(e.external_id || '').startsWith('osl-phase:');
 async function events(id, from, to) { const r = await iv('GET', `athlete/${id}/events?oldest=${from}&newest=${to}`); (r || []).forEach(e => S.evIndex[e.id] = e);
   S.phNote = S.phNote || {}; (r || []).filter(isPhaseNote).forEach(e => { const k = Object.keys(PHASES).find(x => e.name === 'Phase: ' + PHASES[x].l); if (k) S.phNote[e.external_id.slice(10)] = k; });
@@ -1858,6 +1864,9 @@ async function renderThr() {
         <label class="row"><input type="checkbox" id="sleepW" ${athSet(a.id, 'sleepWatch', false) ? 'checked' : ''}> ${esc(a.name)} trägt die Uhr auch nachts</label>
         <div class="small muted">Nur dann sind Ruhepuls, HRV und Schlaf verlässlich. Die Ampel vergleicht den letzten Tag mit dem Schnitt der 4 Wochen davor: Ruhepuls +3/+5, HRV −8/−15 %, Schlaf unter 6,5/5 h. Einstellung gilt auf allen Geräten.</div>
         <div id="recBox" class="small t2"></div></div>
+      <div class="card stack"><h3>Athleten-App</h3>
+        <label class="f">Wochenbalken zeigt<select id="barM"><option value="time">Trainingszeit</option><option value="dist" ${athSet(a.id, 'barMetric', 'time') === 'dist' ? 'selected' : ''}>Kilometer</option></select></label>
+        <div class="small muted">Was ${esc(a.name)} oben im Plan bei „Diese Woche“ sieht: absolvierte Zeit oder Kilometer gegenüber dem Plan.</div></div>
     </div>
     <div class="g2" style="margin-top:16px">
       <div class="card stack"><h3>VDOT aus Wettkampf</h3>
@@ -1867,6 +1876,7 @@ async function renderThr() {
       <div class="card" id="vTab"><h3>Prognosen und Trainingspaces</h3><div class="muted small">Erscheinen nach der Berechnung.</div></div></div>`;
   const showRec = async () => { const r = await recovery(a.id).catch(() => null); if ($('#recBox')) $('#recBox').innerHTML = r ? `${ampelHtml(r)} ${esc(r.reasons.join(' · '))}${r.date ? ` <span class="muted">(${dShort(parseYmd(r.date))})</span>` : ''}` : 'Ampel aus.'; };
   showRec();
+  $('#barM').onchange = async e => { try { await saveAthCfg(a.id, { bar: e.target.value }); status('Gespeichert, gilt in der Athleten-App ab dem nächsten Öffnen'); } catch (err) { status(err.message, true); } };
   $('#sleepW').onchange = async e => { try { await setAthSet(a.id, 'sleepWatch', e.target.checked); status('Gespeichert'); showRec(); } catch (err) { status(err.message, true); } };
   thresholdSuggest(a.id).then(sg => { if (stale(a.id) || !$('#sugBox')) return;
     const rows = [];

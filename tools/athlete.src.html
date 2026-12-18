@@ -183,9 +183,9 @@ function ckTip(label, evs, set) {
 async function renderPlan() {
   loading();
   const id = S.me.id, today = new Date(), t = ymd(today), mon = monday(today);
-  let evs, acts, set, races, opts, well;
+  let evs, acts, set, races, opts, well, cfgEv;
   try {
-    [evs, acts, set, races, opts, well] = await Promise.all([events(id, ymd(mon), ymd(addDays(today, 21))), activities(id, ymd(mon), t), sportSettings(id), events(id, t, ymd(addDays(today, 365))), athStore(id).catch(() => null), iv('GET', `athlete/${id}/wellness?oldest=${t}&newest=${t}`).catch(() => null)]);
+    [evs, acts, set, races, opts, well, cfgEv] = await Promise.all([events(id, ymd(mon), ymd(addDays(today, 21))), activities(id, ymd(mon), t), sportSettings(id), events(id, t, ymd(addDays(today, 365))), athStore(id).catch(() => null), iv('GET', `athlete/${id}/wellness?oldest=${t}&newest=${t}`).catch(() => null), iv('GET', `athlete/${id}/events?oldest=2000-01-03&newest=2000-01-03`).catch(() => null)]);
   } catch (e) { if (S.view === 'plan') $('#view').innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
   if (S.view !== 'plan') return; // inzwischen anderer Tab
   const lim = ymd(addDays(today, 21));
@@ -206,8 +206,11 @@ async function renderPlan() {
   const sun = ymd(addDays(mon, 6)), wkEv = evs.filter(e => e.category === 'WORKOUT' && e.start_date_local.slice(0, 10) <= sun);
   const plan = wkEv.reduce((o, e) => { const tt = totals(wOf(e), set); o.sec += e.moving_time || tt.sec || 0; o.m += e.distance || tt.m || 0; return o; }, { sec: 0, m: 0 });
   const done = acts.reduce((o, a) => { o.sec += a.moving_time || 0; o.m += a.distance || 0; return o; }, { sec: 0, m: 0 });
-  if (plan.sec) h += `<div class="card" style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><b>Diese Woche</b><span class="small t2">${fmtH(done.sec)} von ${fmtH(plan.sec)}${plan.m ? ` · ${km(done.m)} von ${km(plan.m)} km` : ''}</span></div>
-    <div class="wkprog"><i style="width:${Math.min(100, Math.round(done.sec / plan.sec * 100))}%"></i></div></div>`;
+  // Was der Balken zeigt, legt der Coach fest (Trainingszeit oder Kilometer)
+  let cfg = {}; try { cfg = JSON.parse((cfgEv || []).find(e => e.external_id === 'osl-cfg')?.description || '{}'); } catch {}
+  const byKm = cfg.bar === 'dist' && plan.m > 0;
+  if (plan.sec || plan.m) h += `<div class="card" style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><b>Diese Woche</b><span class="small t2">${byKm ? `${km(done.m)} von ${km(plan.m)} km` : `${fmtH(done.sec)} von ${fmtH(plan.sec)}`}</span></div>
+    <div class="wkprog"><i style="width:${Math.min(100, Math.round(byKm ? done.m / plan.m * 100 : done.sec / (plan.sec || 1) * 100))}%"></i></div></div>`;
   for (const e of todayRace) { const r = raceInfo(e);
     h += `<div class="wcard click" data-ev="${e.id}" style="border-color:${RACE_COL[r.prio]}"><div class="nm">${prioTag(r.prio)} Heute ist Wettkampf: ${esc(e.name)}</div><div class="meta">${[e.distance ? km(e.distance) + ' km' : '', r.goal ? 'Ziel ' + fmtDur(r.goal) : '', 'Priorität ' + r.prio].filter(Boolean).join(' · ')}</div><div class="small" style="color:var(--accent);margin-top:6px">Viel Erfolg! Details ›</div></div>`; }
   if (!todayEv.length && !todayAct.length && !todayRace.length) h += `<div class="restcard"><div class="ri">${ICON.rest}</div><div><div class="nm">Heute ist Ruhetag</div><div class="meta">Beine hoch, gut essen, früh schlafen. Erholung gehört zum Training.</div></div></div>`;
