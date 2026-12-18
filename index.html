@@ -703,9 +703,26 @@ async function loadAthletes() {
 const FOLDER = 'Coaching-App', IMPORT_PREFIX = 'OSL: ';
 // Ganze Bibliothek aus einer JSON-Datei {format:'osl-library-v1', source, workouts:[{name, sport, desc, blocks|ex, dur}]} in einen eigenen Ordner laden.
 // Bereits vorhandene Namen werden übersprungen, ein abgebrochener Import kann also einfach wiederholt werden.
+// Trainingspläne {plans:[{name, weeks, desc, items:[{day, workout}]}]} als Plan-Vorlagen speichern (wie „Vorlage“ im Kalender)
+async function importPlans(d) {
+  if (!S.store) await loadStore();
+  const have = new Set(S.store.plans.map(p => p.name)), todo = d.plans.filter(p => p && typeof p.name === 'string' && Array.isArray(p.items) && !have.has(p.name));
+  let done = 0, fail = 0; const errs = [];
+  for (const p of todo) {
+    const items = p.items.filter(it => it.workout && SPORTS[it.workout.sport]).map(it => { const w = Object.assign({ desc: '', blocks: [], ex: [] }, it.workout);
+      return { day: it.day, category: 'WORKOUT', type: w.sport, name: w.name, description: workoutDescription(w), moving_time: SPORTS[w.sport].strength ? (w.dur || 45) * 60 : null }; });
+    const data = { weeks: p.weeks, desc: p.desc || '', src: d.source || '', items };
+    try { const r = await iv('POST', 'athlete/0/workouts', { folder_id: S.store.folderId, name: 'Plan: ' + p.name, type: 'Other', description: JSON.stringify(data) }); S.store.plans.push({ id: r.id, name: p.name, data }); }
+    catch (e) { fail++; errs.push(p.name + ': ' + e.message); if (/Tageslimit/.test(e.message)) break; }
+    done++; status(`<span class="spin"></span> Importiere Pläne ${done} / ${todo.length} …`);
+  }
+  S.store.plans.sort((a, b) => a.name.localeCompare(b.name)); if (errs.length) console.warn('Plan-Import', errs);
+  return { added: done - fail, skipped: d.plans.length - todo.length, fail, source: d.source || 'Import', unit: 'Plan-Vorlagen' };
+}
 async function importLibraryJson(file) {
   let d; try { d = JSON.parse(await file.text()); } catch { throw new Error('Datei ist kein gültiges JSON'); }
-  if (d?.format !== 'osl-library-v1' || !Array.isArray(d.workouts)) throw new Error('Unbekanntes Format (erwartet osl-library-v1)');
+  if (d?.format !== 'osl-library-v1' || !Array.isArray(d.workouts || d.plans)) throw new Error('Unbekanntes Format (erwartet osl-library-v1)');
+  if (Array.isArray(d.plans)) return importPlans(d);
   const ws = d.workouts.filter(w => w && typeof w.name === 'string' && SPORTS[w.sport] && (SPORTS[w.sport].strength || Array.isArray(w.blocks)));
   const name = IMPORT_PREFIX + String(d.source || 'Import').slice(0, 40), folders = await iv('GET', 'athlete/0/folders');
   const fo = (folders || []).find(x => x.type === 'FOLDER' && x.name === name) || await iv('POST', 'athlete/0/folders', { type: 'FOLDER', name });
@@ -1242,7 +1259,7 @@ function renderLib() {
   $$('.lib-item').forEach(el => el.onclick = () => { S.sel = el.dataset.id; S.libOpen = true; const w = S.lib.find(x => x.id === S.sel); if (w) S.libSport = w.sport; renderLib(); if (PHONE) scrollTo(0, 0); });
   $('#libQ').oninput = e => { S.libQ = e.target.value; const pos = e.target.selectionStart; renderLib(); const i = $('#libQ'); i.focus(); i.setSelectionRange(pos, pos); };
   $('#wFile').onchange = async ev => { const f = ev.target.files[0]; if (!f) return; status('<span class="spin"></span> Importiere …');
-    if (/\.json$/i.test(f.name)) { try { const r = await importLibraryJson(f); status(`${r.source}: ${r.added} Workouts importiert${r.skipped ? `, ${r.skipped} schon vorhanden` : ''}${r.fail ? `, ${r.fail} fehlgeschlagen` : ''}`, !!r.fail); renderLib(); } catch (err) { status('Import fehlgeschlagen: ' + err.message, true); renderLib(); } return; }
+    if (/\.json$/i.test(f.name)) { try { const r = await importLibraryJson(f); status(`${r.source}: ${r.added} ${r.unit || 'Workouts'} importiert${r.skipped ? `, ${r.skipped} schon vorhanden` : ''}${r.fail ? `, ${r.fail} fehlgeschlagen` : ''}`, !!r.fail); renderLib(); } catch (err) { status('Import fehlgeschlagen: ' + err.message, true); renderLib(); } return; }
     try { const w = await importToLibrary(f, S.libSport === 'WeightTraining' ? 'Run' : S.libSport); S.libSport = w.sport; S.sel = w.id; S.libOpen = true; status(`„${esc(w.name)}“ importiert`); renderLib(); }
     catch (err) { status('Import fehlgeschlagen: ' + err.message, true); } };
   $('#wNew').onclick = async () => {
@@ -2235,13 +2252,17 @@ function saveTemplateDialog(aid, src) {
 function applyPlanDialog(aid) {
   const plans = S.store?.plans || [];
   openDialog(`<h2>${ICON.clip} Plan-Vorlage anwenden</h2>
-    ${plans.length ? `<select id="apPlan" size="${Math.min(8, Math.max(3, plans.length))}" style="width:100%;margin-top:10px">${plans.map(p => `<option value="${p.id}">${esc(p.name)} · ${p.data.weeks || '?'} Wo · ${(p.data.items || []).length} Einträge</option>`).join('')}</select>
+    ${plans.length ? `${plans.length > 8 ? '<input type="search" id="apQ" placeholder="Vorlage suchen …" style="width:100%;margin-top:10px">' : ''}<select id="apPlan" size="${Math.min(10, Math.max(3, plans.length))}" style="width:100%;margin-top:10px">${plans.map(p => `<option value="${p.id}">${esc(p.name)} · ${p.data.weeks || '?'} Wo · ${(p.data.items || []).length} Einträge</option>`).join('')}</select>
       <div class="row" style="margin:14px 0"><label class="f">Athlet<select id="apAth">${athOpts(aid)}</select></label><label class="f">Start (Woche ab)<input type="date" id="apFrom" value="${ymd(addDays(monday(new Date()), 7))}"></label></div>
-      <div id="apRes" class="small t2"></div>
+      <div id="apDesc" class="small t2" style="white-space:pre-wrap;max-height:140px;overflow:auto"></div><div id="apRes" class="small t2"></div>
       <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn danger" id="apDel">Vorlage löschen</button><div class="row"><button class="btn" onclick="closeDialog()">Abbrechen</button><button class="btn pri" id="apOk">Anwenden</button></div></div>`
       : '<p class="t2">Noch keine Vorlagen. Im Kalender bei einer Woche auf „Vorlage“ klicken.</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDialog()">Schließen</button></div>'}`, () => {
     if (!plans.length) return;
     $('#apPlan').value = plans[0].id;
+    const showDesc = () => { const p = plans.find(x => String(x.id) === $('#apPlan').value); $('#apDesc').textContent = p?.data?.desc || ''; };
+    $('#apPlan').onchange = showDesc; showDesc();
+    if ($('#apQ')) $('#apQ').oninput = e => { const w = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+      [...$('#apPlan').options].forEach(o => o.hidden = !w.every(x => o.text.toLowerCase().includes(x))); };
     $('#apOk').onclick = async () => {
       const p = plans.find(x => String(x.id) === $('#apPlan').value), tAid = $('#apAth').value, start = monday(parseYmd($('#apFrom').value)); if (!p) return;
       try { const out = (p.data.items || []).map((it, i) => { const d = ymd(addDays(start, it.day)); return evCopy(it, d, it.category === 'WORKOUT' ? `plan:${p.id}:${i}:${d}` : null); });
