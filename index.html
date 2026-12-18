@@ -290,6 +290,11 @@ input[type=date]{min-height:36px}
 /* Tag: Datum, Inhalt (Desktop unverändert, am Handy Kachel links wie in der Athleten-App) */
 .phc{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;font-size:11px;letter-spacing:.04em;color:var(--ph);border:1px solid color-mix(in srgb,var(--ph) 55%,transparent);background:color-mix(in srgb,var(--ph) 14%,transparent);vertical-align:1px}
 .sm-l{display:none}
+.zmix{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin:8px 0 4px}.zmix span{min-width:3px}
+.zmix-l{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--t2)}.zmix-l i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.ckin{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ckin button{border:1px solid var(--line2);background:var(--card2);color:var(--text);border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;cursor:pointer}
+.ckin button.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);font-weight:600}
+.wkprog{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}.wkprog i{display:block;height:100%;background:var(--accent)}
 .evs{display:contents}.free{display:none}.dt span{font-weight:inherit}.day .mo{font-style:normal}
 #tabs .ti{display:inline-grid;place-items:center;margin-right:6px;color:var(--muted)}#tabs button.on .ti{color:var(--accent)}
 #tabs button{display:inline-flex;align-items:center}
@@ -981,6 +986,7 @@ async function renderHome() {
       ['Schwellenpace', fmtPace(thr), '/km', thr ? `VDOT ≈ ${(vo2(thr * 60) / 0.88).toFixed(1)}` : ''],
       race ? ['Nächster Wettkampf', Math.round((parseYmd(race.start_date_local) - parseYmd(to)) / 864e5), 'Tage', `${prioTag(race)} ${esc(race.name)} · ${dShort(parseYmd(race.start_date_local))}${rf ? ` · Form ${formTxt(rf.tsb)}` : ''}`]
         : ['Nächster Wettkampf', '–', '', '<span class="muted">Im Reiter Rennen eintragen</span>'],
+      ...((c => c ? [['Check-in heute', `<span style="color:${c[3]}">${c[0]}</span>`, '', 'vom Athleten']] : [])(checkinOf((well || []).find(x => x.id === to)))),
       ...(recov ? [['Erholung', `<span class="dot" style="width:14px;height:14px;background:${AMPEL[recov.level]}"></span>`, ` ${AMPEL_TXT[recov.level]}`, esc(recov.reasons.join(' · '))]] : []),
     ].map(([l, v, u, d]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}<small>${u}</small></div><div class="d">${d}</div></div>`).join('');
     const rec = [...acts].sort((x, y) => y.start_date_local.localeCompare(x.start_date_local)).slice(0, 8);
@@ -1148,7 +1154,7 @@ async function planDialog(date, wid) {
     $('#dlg').classList.add('wide');
     const prev = async () => { if (!edit) { $('#plPrev').innerHTML = ''; return; }
       const aid = $('#plAth').value, set = await sportSettings(aid).catch(() => null), t = totals(edit, set);
-      $('#plPrev').innerHTML = `<div class="small t2">${[t.sec ? 'ca. ' + fmtH(t.sec) : '', t.m ? km(t.m) + ' km' : ''].filter(Boolean).join(' · ')}</div>${SPORTS[edit.sport].strength ? '' : tssLine(predictTSS(edit, set, edit.sport === 'Run' ? await powerModel(aid) : null))}`; };
+      $('#plPrev').innerHTML = `<div class="small t2">${[t.sec ? 'ca. ' + fmtH(t.sec) : '', t.m ? km(t.m) + ' km' : ''].filter(Boolean).join(' · ')}</div>${SPORTS[edit.sport].strength ? '' : tssLine(predictTSS(edit, set, edit.sport === 'Run' ? await powerModel(aid) : null)) + zoneMix(edit, set)}`; };
     const pick = (w, isQuick) => {
       edit = JSON.parse(JSON.stringify(w)); edit.id = isQuick ? 'q' + Date.now().toString(36) : w.id; base = w.name; auto = isQuick; qName = isQuick ? w.name : null;
       if (auto) edit.name = autoName(base, edit);
@@ -1342,7 +1348,7 @@ function mountEditor(box, w, o = {}) {
     if (!sp.strength) { const fl = flatten(w, set), t = totals(w, set), max = Math.max(1.2, ...fl.map(x => x.f));
       h = `<div class="profile">${fl.map(x => `<div style="flex:${Math.max(x.sec, 1)};height:${Math.max(6, x.f / max * 100)}%;background:${sp.color};opacity:${0.35 + 0.65 * Math.min(1, x.f / max)}"></div>`).join('')}</div>
         <div class="small t2">${a && thr ? `Für ${esc(a.name)}: ` : ''}${t.sec ? 'ca. ' + fmtH(t.sec) : ''}${t.m ? ' · ' + km(t.m) + ' km' : ''}${!thr && w.sport !== 'Ride' ? ' · Schwelle fehlt' : ''}</div>
-        ${tssLine(predictTSS(w, set, w.sport === 'Run' && aid ? await powerModel(aid) : null))}<div style="height:6px"></div>` + h; }
+        ${tssLine(predictTSS(w, set, w.sport === 'Run' && aid ? await powerModel(aid) : null))}${zoneMix(w, set)}<div style="height:6px"></div>` + h; }
     const p = K('prev'); if (p) p.innerHTML = h;
   }
 }
@@ -1407,6 +1413,29 @@ const ZONE6 = [['Zone 1', 'Regeneration'], ['Zone 2', 'Grundlage'], ['Zone 3', '
 const ZONE_COL = ['#8a94a6', '#4f8cff', '#2fbf71', '#f5c84c', '#ff8a5c', '#ff4d5e'];
 function zones6(z) { if (!z?.length) return []; return z.length > 6 ? [...z.slice(0, 5), z[z.length - 1]] : z.slice(); }
 function zoneTimes6(t) { if (!t?.length) return null; const v = t.map(x => typeof x === 'object' ? x.secs || 0 : x || 0); return v.length > 6 ? [...v.slice(0, 5), v.slice(5).reduce((a, b) => a + b, 0)] : v; }
+// Zonenverteilung eines geplanten Workouts aus seinen Schritten (Lauf/Schwimmen: Pace-Zonen, Rad: Leistungszonen)
+function planZones(w, set) {
+  if (SPORTS[w.sport].strength) return null;
+  const cfg = set && set[w.sport === 'Ride' ? 'Ride' : w.sport === 'Swim' ? 'Swim' : 'Run'], z = zones6(w.sport === 'Ride' ? cfg?.power_zones : cfg?.pace_zones);
+  if (!z.length) return null; const t = z.map(() => 0); let tot = 0;
+  for (const x of flatten(w, set)) { if (!x.sec) continue; let i = z.findIndex(u => x.f * 100 <= u); if (i < 0) i = z.length - 1; t[i] += x.sec; tot += x.sec; }
+  return tot ? t.map(v => v / tot) : null;
+}
+function zoneMix(w, set) {
+  const p = planZones(w, set); if (!p) return '';
+  const lab = i => zoneLabel(i, p.length)[0].replace('Zone ', 'Z');
+  return `<div class="zmix">${p.map((v, i) => v >= 0.005 ? `<span style="flex:${v};background:${ZONE_COL[Math.min(i, 5)]}" title="${lab(i)}: ${Math.round(v * 100)} %"></span>` : '').join('')}</div>
+    <div class="zmix-l">${p.map((v, i) => v >= 0.01 ? `<span><i style="background:${ZONE_COL[Math.min(i, 5)]}"></i>${lab(i)} ${Math.round(v * 100)} %</span>` : '').join('')}</div>`;
+}
+// Täglicher Check-in: im Wellness-Eintrag des Tages (intervals-Skala 1 = gut … 4 = schlecht) und als Zeile im Kommentar
+const CHECKIN = [['Top', 1, 1, '#2fbf71'], ['Gut', 2, 1, '#9bd84a'], ['Okay', 3, 2, '#f5c84c'], ['Müde', 3, 3, '#ff8a5c'], ['Erschöpft', 4, 4, '#ff4d5e'], ['Krank', 4, 4, '#ff4d5e'], ['Verletzt', 3, 3, '#ff4d5e']];
+const checkinOf = row => { const m = String(row?.comments || '').match(/^Check-in: (\S+)/m); return m ? CHECKIN.find(c => c[0] === m[1]) || null : null; };
+const checkinTag = c => c ? `<span class="pill" style="color:${c[3]};border-color:${c[3]}">${c[0]}</span>` : '';
+async function saveCheckin(id, date, label) {
+  const c = CHECKIN.find(x => x[0] === label), old = ((await iv('GET', `athlete/${id}/wellness?oldest=${date}&newest=${date}`)) || [])[0] || {};
+  const comments = [`Check-in: ${label}`, String(old.comments || '').replace(/^Check-in: .*$/m, '').trim()].filter(Boolean).join('\n');
+  return iv('PUT', `athlete/${id}/wellness/${date}`, { id: date, mood: c[1], fatigue: c[2], injury: label === 'Verletzt' ? 4 : 1, comments });
+}
 const zoneLabel = (i, n) => n === 5 && i === 4 ? ['Zone 5', 'VO2max & Speed'] : ZONE6[i] || ['Zone ' + (i + 1), ''];
 
 function raceInfo(e) { const m = String(e.description || '').match(/^Zielzeit:\s*([\d:]+)/m); return { prio: (e.category || 'RACE_A').slice(5) || 'A', goal: m ? parseTime(m[1]) : null, notes: String(e.description || '').replace(/^Zielzeit:.*\n?/m, '').trim() }; }
@@ -2148,7 +2177,7 @@ async function renderTeam() {
       const comps = (evs || []).filter(e => match[e.id]).map(e => compliance(e, match[e.id])).filter(x => x != null);
       const race = (nextEv || []).filter(isRace).sort((x, y) => x.start_date_local.localeCompare(y.start_date_local))[0];
       const load7 = (acts || []).reduce((s, x) => s + (x.icu_training_load || 0), 0);
-      $('#tr-' + a.id).innerHTML = ampelHtml(rec);
+      $('#tr-' + a.id).innerHTML = checkinTag(checkinOf((well || []).find(x => x.id === t))) + ampelHtml(rec);
       const cell = (l, v, c) => `<div><div class="small muted">${l}</div><div style="font-weight:600;font-size:17px;${c ? 'color:' + c : ''}">${v}</div></div>`;
       $('#tm-' + a.id).innerHTML = `<div class="g3" style="gap:10px">${cell('Fitness', n0(w.ctl))}${cell('Form', formTxt(w.ctl - w.atl))}${cell('TSS 7 Tage', n0(load7))}
         ${cell('Diese Woche', `${wk.filter(e => match[e.id]).length}/${wk.length}`)}${cell('Verpasst (7 T)', missed.length, missed.length ? 'var(--warn)' : '')}${cell('Ø Plan erfüllt', comps.length ? Math.round(comps.reduce((s, x) => s + x, 0) / comps.length) + ' %' : '–', comps.length ? compColor(comps.reduce((s, x) => s + x, 0) / comps.length) : '')}</div>
