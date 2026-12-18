@@ -695,7 +695,24 @@ async function loadAthletes() {
   for (const a of list || []) { const id = a.athlete_id || a.id; if (id && id !== S.me.id && !seen.has(id)) seen.set(id, { id, name: a.athlete_name || a.name || id }); }
   S.athletes = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
-const FOLDER = 'Coaching-App';
+const FOLDER = 'Coaching-App', IMPORT_PREFIX = 'OSL: ';
+// Ganze Bibliothek aus einer JSON-Datei {format:'osl-library-v1', source, workouts:[{name, sport, desc, blocks|ex, dur}]} in einen eigenen Ordner laden.
+// Bereits vorhandene Namen werden übersprungen, ein abgebrochener Import kann also einfach wiederholt werden.
+async function importLibraryJson(file) {
+  let d; try { d = JSON.parse(await file.text()); } catch { throw new Error('Datei ist kein gültiges JSON'); }
+  if (d?.format !== 'osl-library-v1' || !Array.isArray(d.workouts)) throw new Error('Unbekanntes Format (erwartet osl-library-v1)');
+  const ws = d.workouts.filter(w => w && typeof w.name === 'string' && SPORTS[w.sport] && (SPORTS[w.sport].strength || Array.isArray(w.blocks)));
+  const name = IMPORT_PREFIX + String(d.source || 'Import').slice(0, 40), folders = await iv('GET', 'athlete/0/folders');
+  const fo = (folders || []).find(x => x.type === 'FOLDER' && x.name === name) || await iv('POST', 'athlete/0/folders', { type: 'FOLDER', name });
+  const have = new Set((fo.children || []).map(x => x.name)), todo = ws.filter(w => !have.has(w.name)), total = todo.length;
+  let done = 0, fail = 0, stop = null;
+  const worker = async () => { while (todo.length && !stop) { const w = todo.shift();
+    try { await createWorkout(Object.assign({ desc: '', blocks: [], ex: [] }, w), fo.id); } catch (e) { fail++; if (/Tageslimit/.test(e.message)) stop = e; }
+    done++; status(`<span class="spin"></span> Importiere ${done} / ${total} …`); } };
+  await Promise.all([worker(), worker(), worker()]);
+  await loadLib(); if (stop) throw stop;
+  return { added: done - fail, skipped: ws.length - total, fail, source: d.source || 'Import' };
+}
 async function loadLib() {
   const folders = await iv('GET', 'athlete/0/folders');
   let f = (folders || []).find(x => x.type === 'FOLDER' && x.name === FOLDER);
@@ -705,7 +722,9 @@ async function loadLib() {
   const have = new Set((f.children || []).map(x => sportOf(x.type)));
   const missing = DEFAULT_LIB.filter(w => !have.has(w.sport));
   if (missing.length && !LS.get('seeded.' + f.id, false)) { LS.set('seeded.' + f.id, true); for (const w of missing) await createWorkout(w, f.id); return loadLib(); }
-  S.lib = (f.children || []).filter(x => x.type !== 'NOTE').map(x => { const sport = sportOf(x.type); return Object.assign({ id: String(x.id), name: x.name, sport, dur: x.moving_time ? Math.round(x.moving_time / 60) : 45 }, parseWorkout(sport, x.description)); })
+  // importierte Bibliotheken liegen in eigenen Ordnern "OSL: <Quelle>"
+  const kids = [f, ...(folders || []).filter(x => x.type === 'FOLDER' && x.name.startsWith(IMPORT_PREFIX))].flatMap(fo => (fo.children || []).map(x => Object.assign({ src: fo === f ? '' : fo.name.slice(IMPORT_PREFIX.length) }, x)));
+  S.lib = kids.filter(x => x.type !== 'NOTE').map(x => { const sport = sportOf(x.type); return Object.assign({ id: String(x.id), name: x.name, sport, src: x.src, dur: x.moving_time ? Math.round(x.moving_time / 60) : 45 }, parseWorkout(sport, x.description)); })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 function wPayload(w) { const p = { name: w.name, description: workoutDescription(w), type: w.sport }; if (SPORTS[w.sport].strength) p.moving_time = (w.dur || 45) * 60; return p; }
@@ -1171,7 +1190,7 @@ async function planDialog(date, wid) {
       $$('#plQuick .chip').forEach((c, i) => c.onclick = () => pick(qt[i], true));
       const words = q.toLowerCase().split(/\s+/).filter(Boolean);
       const list = S.lib.filter(w => (words.length ? true : w.sport === sport) && words.every(x => w.name.toLowerCase().includes(x)));
-      $('#plList').innerHTML = list.map(w => { const t = totals(w, null); return `<div class="lib-item" data-k="l:${esc(w.id)}" data-id="${esc(w.id)}"><span>${words.length ? SPORTS[w.sport].icon + ' ' : ''}${esc(w.name)}</span><small>${t.sec ? fmtH(t.sec) : ''}</small></div>`; }).join('')
+      $('#plList').innerHTML = list.map(w => { const t = totals(w, null); return `<div class="lib-item" data-k="l:${esc(w.id)}" data-id="${esc(w.id)}"><span>${words.length ? SPORTS[w.sport].icon + ' ' : ''}${esc(w.name)}${w.src ? ` <span class="pill" style="font-size:10px;padding:0 6px">${esc(w.src)}</span>` : ''}</span><small>${t.sec ? fmtH(t.sec) : ''}</small></div>`; }).join('')
         || `<div class="muted small" style="padding:8px">${words.length ? 'Nichts gefunden.' : 'Keine Workouts in dieser Sportart.'}</div>`;
       $$('#plList .lib-item').forEach(el => el.onclick = () => pick(S.lib.find(w => w.id === el.dataset.id), false));
     };
@@ -1205,18 +1224,19 @@ async function planWorkout(aid, w, date) {
 function renderLib() {
   const words = (S.libQ || '').toLowerCase().split(/\s+/).filter(Boolean);
   // Suche läuft über alle Sportarten
-  const list = S.lib.filter(w => (words.length || w.sport === S.libSport) && words.every(x => w.name.toLowerCase().includes(x)));
+  const list = S.lib.filter(w => (words.length || w.sport === S.libSport) && words.every(x => (w.name + ' ' + (w.src || '')).toLowerCase().includes(x)));
   if (!list.some(w => w.id === S.sel)) S.sel = list[0]?.id || null;
   $('#view').innerHTML = `<div class="sport-tabs">${Object.entries(SPORTS).map(([k, s]) => `<button class="chip ${k === S.libSport ? 'on' : ''}" data-s="${k}">${s.icon} ${s.label} <small class="muted">${S.lib.filter(w => w.sport === k).length}</small></button>`).join('')}</div>
-    <div class="side-main ${S.libOpen && S.sel ? 'ed-open' : ''}"><div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">${SPORTS[S.libSport].label}</h3><div class="row" style="gap:6px"><label class="btn sm" title="Workout-Datei importieren (.fit, .zwo, .erg, .mrc)">${ICON.folder} Import<input type="file" id="wFile" accept="${FILE_ACCEPT}" hidden></label><button class="btn sm pri" id="wNew">+ Neu</button></div></div>
+    <div class="side-main ${S.libOpen && S.sel ? 'ed-open' : ''}"><div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">${SPORTS[S.libSport].label}</h3><div class="row" style="gap:6px"><label class="btn sm" title="Workout-Datei (.fit, .zwo, .erg, .mrc) oder ganze Bibliothek (.json) importieren">${ICON.folder} Import<input type="file" id="wFile" accept="${FILE_ACCEPT},.json" hidden></label><button class="btn sm pri" id="wNew">+ Neu</button></div></div>
       <input type="search" id="libQ" placeholder="🔍 Workout suchen (alle Sportarten) …" value="${esc(S.libQ || '')}" style="width:100%;margin-bottom:8px">
-      ${list.map(w => { const t = totals(w, null); return `<div class="lib-item ${w.id === S.sel ? 'on' : ''}" data-id="${esc(w.id)}"><span>${words.length ? SPORTS[w.sport].icon + ' ' : ''}${esc(w.name)}</span><small>${t.sec ? fmtH(t.sec) : ''}</small></div>`; }).join('') || (words.length ? '<div class="muted small">Nichts gefunden.</div>' : '<div class="muted small">Noch keine Workouts.</div>')}</div>
+      ${list.map(w => { const t = totals(w, null); return `<div class="lib-item ${w.id === S.sel ? 'on' : ''}" data-id="${esc(w.id)}"><span>${words.length ? SPORTS[w.sport].icon + ' ' : ''}${esc(w.name)}${w.src ? ` <span class="pill" style="font-size:10px;padding:0 6px">${esc(w.src)}</span>` : ''}</span><small>${t.sec ? fmtH(t.sec) : ''}</small></div>`; }).join('') || (words.length ? '<div class="muted small">Nichts gefunden.</div>' : '<div class="muted small">Noch keine Workouts.</div>')}</div>
       <div><button class="btn ed-back" id="edBack">‹ Alle Workouts</button><div id="editor"></div></div></div>`;
   $('#edBack').onclick = () => { S.libOpen = false; renderLib(); scrollTo(0, 0); };
   $$('.sport-tabs .chip').forEach(c => c.onclick = () => { S.libSport = c.dataset.s; S.libOpen = false; renderLib(); });
   $$('.lib-item').forEach(el => el.onclick = () => { S.sel = el.dataset.id; S.libOpen = true; const w = S.lib.find(x => x.id === S.sel); if (w) S.libSport = w.sport; renderLib(); if (PHONE) scrollTo(0, 0); });
   $('#libQ').oninput = e => { S.libQ = e.target.value; const pos = e.target.selectionStart; renderLib(); const i = $('#libQ'); i.focus(); i.setSelectionRange(pos, pos); };
   $('#wFile').onchange = async ev => { const f = ev.target.files[0]; if (!f) return; status('<span class="spin"></span> Importiere …');
+    if (/\.json$/i.test(f.name)) { try { const r = await importLibraryJson(f); status(`${r.source}: ${r.added} Workouts importiert${r.skipped ? `, ${r.skipped} schon vorhanden` : ''}${r.fail ? `, ${r.fail} fehlgeschlagen` : ''}`, !!r.fail); renderLib(); } catch (err) { status('Import fehlgeschlagen: ' + err.message, true); renderLib(); } return; }
     try { const w = await importToLibrary(f, S.libSport === 'WeightTraining' ? 'Run' : S.libSport); S.libSport = w.sport; S.sel = w.id; S.libOpen = true; status(`„${esc(w.name)}“ importiert`); renderLib(); }
     catch (err) { status('Import fehlgeschlagen: ' + err.message, true); } };
   $('#wNew').onclick = async () => {
