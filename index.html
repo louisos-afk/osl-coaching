@@ -290,6 +290,8 @@ input[type=date]{min-height:36px}
 /* Tag: Datum, Inhalt (Desktop unverändert, am Handy Kachel links wie in der Athleten-App) */
 .phc{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;font-size:11px;letter-spacing:.04em;color:var(--ph);border:1px solid color-mix(in srgb,var(--ph) 55%,transparent);background:color-mix(in srgb,var(--ph) 14%,transparent);vertical-align:1px}
 .sm-l{display:none}
+.ev[style*="--sc"]{border-left:3px solid var(--sc)}.wsp{display:grid;grid-template-columns:18px 1fr;gap:0 6px;align-items:center;font-size:12px;padding:3px 0;border-top:1px solid var(--line)}.wsp small{color:var(--t2)}.wsp .ic{width:15px;height:15px}
+.spi{display:inline-grid;margin-right:5px;vertical-align:-2px}.spi .ic{width:15px;height:15px}.chip .ic{width:16px;height:16px;vertical-align:-3px}
 .zmix{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin:8px 0 4px}.zmix span{min-width:3px}
 .zmix-l{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--t2)}.zmix-l i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
 .ckin{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ckin button{border:1px solid var(--line2);background:var(--card2);color:var(--text);border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;cursor:pointer}
@@ -491,13 +493,13 @@ const DISTS = [[1500, '1500 m'], [1609.34, 'Meile'], [3000, '3000 m'], [5000, '5
 
 // =============== Sportarten & Workouts ===============
 const SPORTS = {
-  Run: { label: 'Laufen', icon: '🏃', color: 'var(--s3)', units: { m: 'min', s: 's', km: 'km', mtr: 'm' }, suffix: ' Pace', tgt: '% Schwellenpace',
+  Run: { label: 'Laufen', icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.5" cy="4.5" r="1.8"/><path d="M7 21l3.2-5.2 3 2.2.8 3.8M5.5 12.5l3.5-3.6 4.2 1.4 2 3.2 3.3.9M10.2 15.8l2.6-6.2"/></svg>', color: 'var(--s3)', units: { m: 'min', s: 's', km: 'km', mtr: 'm' }, suffix: ' Pace', tgt: '% Schwellenpace',
     presets: [['Recovery', 65, 77], ['Easy Z2', 78, 88], ['Marathon Z3', 89, 94], ['Schwelle Z4', 97, 102], ['VO2max Z5', 104, 110], ['Speed', 112, 120], ['Trabpause', 60, 75]] },
-  Ride: { label: 'Rad', icon: '🚴', color: 'var(--s1)', units: { m: 'min', s: 's' }, suffix: '', tgt: '% FTP',
+  Ride: { label: 'Rad', icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="16" r="3.6"/><circle cx="18" cy="16" r="3.6"/><path d="M6 16l3.8-7h5.4L18 16M9.8 9l2.6 7H6M13.5 5.5h2.6"/></svg>', color: 'var(--s1)', units: { m: 'min', s: 's' }, suffix: '', tgt: '% FTP',
     presets: [['Recovery', 45, 55], ['Endurance', 56, 75], ['Tempo', 76, 87], ['Sweet Spot', 88, 94], ['Schwelle', 95, 105], ['VO2max', 106, 120], ['Anaerob', 121, 150]] },
-  Swim: { label: 'Schwimmen', icon: '🏊', color: 'var(--s4)', units: { mtr: 'm', m: 'min', s: 's' }, suffix: ' Pace', tgt: '% CSS',
+  Swim: { label: 'Schwimmen', icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16.5" cy="7" r="1.8"/><path d="M3 15.5c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0M3 19.5c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0M6.5 12.5l4.5-3.3 3.3 2.3"/></svg>', color: 'var(--s4)', units: { mtr: 'm', m: 'min', s: 's' }, suffix: ' Pace', tgt: '% CSS',
     presets: [['Locker', 75, 85], ['Ausdauer', 86, 92], ['Schwelle/CSS', 96, 102], ['Schnell', 103, 110], ['Pause', 50, 60]] },
-  WeightTraining: { label: 'Kraft', icon: '🏋', color: 'var(--s2)', strength: true },
+  WeightTraining: { label: 'Kraft', icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg>', color: 'var(--s2)', strength: true },
 };
 const sportOf = t => SPORTS[t] ? t : /Ride/.test(t || '') ? 'Ride' : /Swim/.test(t || '') ? 'Swim' : /Weight|Strength|Workout/.test(t || '') ? 'WeightTraining' : 'Run';
 const EX_RE = /^•\s*(.+?):\s*(\d+)\s*x\s*(\d+)(?:\s*@\s*(.+))?$/;
@@ -579,6 +581,10 @@ function flatten(w, set) {
   return out;
 }
 // Geplante Distanz: von intervals, sonst aus den Schritten geschätzt (Zeit × Zielpace), nur Lauf
+// Wochensumme je Sportart: geplant (p, pm) und absolviert (sec, m)
+function tally(T, sp, e, set, act) { const v = T.sp[sp] = T.sp[sp] || { p: 0, pm: 0, sec: 0, m: 0 };
+  if (e) { const w = Object.assign({ sport: sp }, parseWorkout(sp, e.description || '')), t = SPORTS[sp].strength ? { sec: 0, m: 0 } : totals(w, set); v.p += e.moving_time || t.sec || 0; v.pm += e.distance || t.m || 0; }
+  if (act) { v.sec += act.moving_time || 0; v.m += act.distance || 0; } }
 function planDist(e, set) { if (e.distance) return { m: e.distance, est: false };
   if (e.category !== 'WORKOUT' || sportOf(e.type) !== 'Run' || !set) return { m: 0, est: false };
   try { return { m: totals(Object.assign({ sport: 'Run' }, parseWorkout('Run', e.description || '')), set).m || 0, est: true }; } catch { return { m: 0, est: false }; } }
@@ -1067,7 +1073,7 @@ async function renderCal() {
   let h = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So', 'Woche'].map(x => `<div class="hd">${x}</div>`).join('');
   const phases = athSet(a.id, 'phases', {});
   for (let w = 0; w < weeks; w++) {
-    const T = { pSec: 0, pTss: 0, pM: 0, sec: 0, m: 0, pT: 0, hT: 0 }, wk0 = addDays(start, w * 7), wk6 = addDays(wk0, 6), ph = PHASES[phases[ymd(wk0)]];
+    const T = { pSec: 0, pTss: 0, pM: 0, sec: 0, m: 0, pT: 0, hT: 0, sp: {} }, wk0 = addDays(start, w * 7), wk6 = addDays(wk0, 6), ph = PHASES[phases[ymd(wk0)]];
     h += `<div class="wkh" data-w="${ymd(wk0)}"${phAttr(ph)}><b>KW ${isoWeek(wk0)}</b><span class="t2">${wk0.getDate()}.${wk0.getMonth() + 1}. – ${wk6.getDate()}.${wk6.getMonth() + 1}.</span>
       <select class="phsel" data-phw="${ymd(wk0)}" title="Trainingsphase dieser Woche"><option value="">Phase …</option>${Object.entries(PHASES).map(([k, x]) => `<option value="${k}" ${phases[ymd(wk0)] === k ? 'selected' : ''}>${x.l}</option>`).join('')}</select></div>`;
     for (let i = 0; i < 7; i++) {
@@ -1080,23 +1086,23 @@ async function renderCal() {
             <div class="m">${[e.distance ? km(e.distance) + ' km' : '', r.goal ? 'Ziel ' + fmtDur(r.goal) : '', r.goal && e.distance && sportOf(e.type) === 'Run' ? fmtPace(e.distance / r.goal) + '/km' : ''].filter(Boolean).join(' · ')}</div></div>`;
         } else if (it.ev && match[it.ev.id]) {
           // Erledigt: Vorgabe und gelaufene Einheit als eine Karte, Klick öffnet den Lauf mit Plan gegen Ist
-          const e = it.ev, x = match[e.id], m = metrics(x, set); T.pSec += e.moving_time || 0; T.pTss += e.icu_training_load || 0; T.pM += planDist(e, set).m;
+          const e = it.ev, x = match[e.id], m = metrics(x, set); T.pSec += e.moving_time || 0; T.pTss += e.icu_training_load || 0; T.pM += planDist(e, set).m; tally(T, sportOf(e.type), e, set, x);
           T.sec += m.sec; T.m += m.dist; T.pT += m.pTSS || 0; T.hT += m.hTSS || 0;
-          h += `<div class="ev done linked click" data-act="${esc(x.id)}" title="Erledigt: Plan gegen Ist ansehen"><div class="t"><span class="ok-check">✓</span>${esc(e.name || x.name)}</div>
+          h += `<div class="ev done linked click" style="--sc:${SPORTS[sportOf(e.type)].color}" data-act="${esc(x.id)}" title="Erledigt: Plan gegen Ist ansehen"><div class="t"><span class="spi" style="color:${SPORTS[sportOf(e.type)].color}">${SPORTS[sportOf(e.type)].icon}</span><span class="ok-check">✓</span>${esc(e.name || x.name)}</div>
             <div class="m">${[m.dist ? km(m.dist) + ' km' : '', fmtH(m.sec), m.sport === 'Run' && m.speed ? fmtPace(m.speed) + '/km' : ''].filter(Boolean).join(' · ')}</div>
             <div class="m muted">Plan: ${[e.moving_time ? fmtH(e.moving_time) : '', planKmTxt(e, set)].filter(Boolean).join(' · ') || '–'}</div>
             <div class="tss">${compPill(compliance(e, x))}<span class="pill"><span class="dot" style="background:var(--s1)"></span>W ${n0(m.pTSS)}</span><span class="pill"><span class="dot" style="background:var(--s2)"></span>HR ${n0(m.hTSS)}</span></div></div>`;
         } else if (it.ev) {
-          const e = it.ev, sp = sportOf(e.type); T.pSec += e.moving_time || 0; T.pTss += e.icu_training_load || 0; if (e.category === 'WORKOUT') T.pM += planDist(e, set).m;
+          const e = it.ev, sp = sportOf(e.type); T.pSec += e.moving_time || 0; T.pTss += e.icu_training_load || 0; if (e.category === 'WORKOUT') { T.pM += planDist(e, set).m; tally(T, sp, e, set, null); }
           const mt = match[e.id], dk = e.start_date_local.slice(0, 10);
           const st = e.category !== 'WORKOUT' ? '' : mt ? compPill(compliance(e, mt)) : dk < today ? '<span class="pill" style="color:var(--warn)"><span class="dot" style="background:var(--warn)"></span>verpasst</span>' : '';
-          h += `<div class="ev plan click ${mt || paired.has(e.id) ? 'done' : ''}" data-ev="${e.id}" data-drag="${e.id}" title="Details / bearbeiten · ziehen zum Verschieben">${e.category === 'WORKOUT' ? `<button class="x" data-del="${e.id}" title="Löschen">×</button>` : ''}
-            <div class="t"><span class="dot" style="background:${SPORTS[sp].color}"></span>${esc(e.name || e.category)}</div>${e.hide_from_athlete ? `<span class="pill" style="margin:3px 0">${ICON.lock} versteckt</span>` : ''}
+          h += `<div class="ev plan click ${mt || paired.has(e.id) ? 'done' : ''}" style="--sc:${e.category === 'WORKOUT' ? SPORTS[sp].color : 'transparent'}" data-ev="${e.id}" data-drag="${e.id}" title="Details / bearbeiten · ziehen zum Verschieben">${e.category === 'WORKOUT' ? `<button class="x" data-del="${e.id}" title="Löschen">×</button>` : ''}
+            <div class="t">${e.category === 'WORKOUT' ? `<span class="spi" style="color:${SPORTS[sp].color}">${SPORTS[sp].icon}</span>` : ''}${esc(e.name || e.category)}</div>${e.hide_from_athlete ? `<span class="pill" style="margin:3px 0">${ICON.lock} versteckt</span>` : ''}
             <div class="m">${[e.moving_time ? fmtH(e.moving_time) : '', planKmTxt(e, set)].filter(Boolean).join(' · ')}</div>${planPills(e, sp, set, pm)}${st ? `<div class="tss">${st}</div>` : ''}</div>`;
         } else if (linkedActs.has(it.act.id)) { continue; // schon in der verknüpften Karte enthalten
         } else {
-          const x = it.act, m = metrics(x, set); T.sec += m.sec; T.m += m.dist; T.pT += m.pTSS || 0; T.hT += m.hTSS || 0;
-          h += `<div class="ev click" data-act="${esc(x.id)}" title="Details"><div class="t"><span class="dot" style="background:${SPORTS[m.sport].color}"></span>${esc(x.name || x.type)}</div>
+          const x = it.act, m = metrics(x, set); T.sec += m.sec; T.m += m.dist; T.pT += m.pTSS || 0; T.hT += m.hTSS || 0; tally(T, m.sport, null, set, x);
+          h += `<div class="ev click" style="--sc:${SPORTS[m.sport].color}" data-act="${esc(x.id)}" title="Details"><div class="t"><span class="spi" style="color:${SPORTS[m.sport].color}">${SPORTS[m.sport].icon}</span>${esc(x.name || x.type)}</div>
             <div class="m">${[m.dist ? km(m.dist) + ' km' : '', fmtH(m.sec), m.sport === 'Run' && m.speed ? fmtPace(m.speed) + '/km' : ''].filter(Boolean).join(' · ')}</div>
             <div class="tss"><span class="pill"><span class="dot" style="background:var(--s1)"></span>W ${n0(m.pTSS)}</span><span class="pill"><span class="dot" style="background:var(--s2)"></span>HR ${n0(m.hTSS)}</span>${actPlan[x.id] ? compPill(compliance(actPlan[x.id], x)) : ''}${feedbackPills(x)}</div></div>`;
         }
@@ -1104,8 +1110,9 @@ async function renderCal() {
       h += `${items.length ? '' : '<div class="free">Frei</div>'}</div></div>`;
     }
     const wStart = addDays(start, w * 7), rel = addDays(wStart, -8);
-    h += `<div class="wk">${wStart > horizon() ? `<div class="r" style="color:var(--accent)"><span style="color:inherit">${ICON.lock} sichtbar ab</span><b>So ${rel.getDate()}.${rel.getMonth() + 1}.</b></div>` : ''}<div class="r"><span>Geplant</span><b>${fmtH(T.pSec)}${T.pTss ? ' · ' + T.pTss : ''}</b></div><div class="r"><span>Absolviert</span><b>${fmtH(T.sec)}</b></div>
-      <div class="r"><span>Distanz geplant</span><b>≈ ${km(T.pM)} km</b></div><div class="r"><span>Distanz</span><b>${km(T.m)} km</b></div><div class="r"><span>TSS Watt</span><b>${n0(T.pT)}</b></div><div class="r"><span>TSS HR</span><b>${n0(T.hT)}</b></div>
+    h += `<div class="wk">${wStart > horizon() ? `<div class="r" style="color:var(--accent)"><span style="color:inherit">${ICON.lock} sichtbar ab</span><b>So ${rel.getDate()}.${rel.getMonth() + 1}.</b></div>` : ''}<div class="r"><span>Geplant</span><b>${fmtH(Object.values(T.sp).reduce((x, v) => x + v.p, 0) || T.pSec)}${T.pTss ? ' · ' + T.pTss : ''}</b></div><div class="r"><span>Absolviert</span><b>${fmtH(T.sec)}</b></div>
+      ${Object.keys(SPORTS).filter(k => T.sp[k]).map(k => { const v = T.sp[k], d = x => k === 'Swim' ? Math.round(x).toLocaleString('de-DE') : km(x), u = k === 'Swim' ? 'm' : 'km';
+        return `<div class="wsp" title="${SPORTS[k].label}: absolviert / geplant"><span style="color:${SPORTS[k].color}">${SPORTS[k].icon}</span><b>${fmtH(v.sec)} / ${fmtH(v.p)}</b>${!SPORTS[k].strength && (v.m || v.pm) ? `<span></span><small>${d(v.m)} / ${v.pm ? '≈ ' + d(v.pm) : '–'} ${u}</small>` : ''}</div>`; }).join('')}<div class="r"><span>TSS Watt</span><b>${n0(T.pT)}</b></div><div class="r"><span>TSS HR</span><b>${n0(T.hT)}</b></div>
       <div class="row" style="gap:4px;margin-top:2px"><button class="btn" data-copyw="${ymd(wStart)}" title="Woche kopieren">${ICON.copy} Kopieren</button><button class="btn" data-tplw="${ymd(wStart)}" title="Als Plan-Vorlage speichern">${ICON.save} Vorlage</button></div></div>`;
   }
   $('#cal').innerHTML = h;
@@ -1162,7 +1169,7 @@ function autoName(base, w) {
 }
 async function planDialog(date, wid) {
   const a = cur(), pre = S.lib.find(w => w.id === wid);
-  let sport = pre ? pre.sport : 'Run', edit = null, base = '', auto = false, q = '';
+  let sport = pre ? pre.sport : LS.get('plSport', 'Run'), edit = null, base = '', auto = false, q = '';
   openDialog(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Workout planen</h2><button class="btn sm" id="plRace">${ICON.race} Stattdessen Wettkampf</button></div>
     <div class="row" style="margin:12px 0"><label class="f">Athlet<select id="plAth">${S.athletes.map(x => `<option value="${esc(x.id)}" ${x.id === a?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
       <label class="f">Datum<input type="date" id="plDate" value="${date}"></label></div>
@@ -1225,7 +1232,7 @@ async function planDialog(date, wid) {
         || `<div class="muted small" style="padding:8px">${words.length ? 'Nichts gefunden.' : 'Keine Workouts in dieser Sportart.'}</div>`;
       $$('#plList .lib-item').forEach(el => el.onclick = () => pick(S.lib.find(w => w.id === el.dataset.id), false));
     };
-    $$('#plSports .chip').forEach(c => c.onclick = () => { sport = c.dataset.s; $$('#plSports .chip').forEach(x => x.classList.toggle('on', x === c)); fill(); });
+    $$('#plSports .chip').forEach(c => c.onclick = () => { sport = c.dataset.s; LS.set('plSport', sport); $$('#plSports .chip').forEach(x => x.classList.toggle('on', x === c)); fill(); });
     $('#plQ').oninput = e => { q = e.target.value; fill(); };
     $('#plAth').onchange = () => { fill(); const q = quickTemplates(sport, planPref($('#plAth').value)).find(w => w.name === qName); if (q && auto) pick(q, true); else prev(); };
     fill();
@@ -1474,7 +1481,7 @@ async function raceDialog(aid, date, e) {
       <div class="row"><label class="f" style="flex:1">Name<input id="rcName" value="${esc(e?.name || '')}" placeholder="z.B. Köln Marathon"></label><label class="f">Datum<input type="date" id="rcDate" value="${date}"></label></div>
       <div class="row">
         <label class="f">Priorität<div class="seg" id="rcPrio">${['A', 'B', 'C'].map(p => `<button data-p="${p}" class="${p === r.prio ? 'on' : ''}">${p}</button>`).join('')}</div></label>
-        <label class="f">Sportart<select id="rcSport">${['Run', 'Ride', 'Swim'].map(k => `<option value="${k}" ${k === sport ? 'selected' : ''}>${SPORTS[k].icon} ${SPORTS[k].label}</option>`).join('')}</select></label>
+        <label class="f">Sportart<select id="rcSport">${['Run', 'Ride', 'Swim'].map(k => `<option value="${k}" ${k === sport ? 'selected' : ''}>${SPORTS[k].label}</option>`).join('')}</select></label>
         <label class="f">Distanz (km)<input id="rcDist" type="number" step="any" value="${e?.distance ? +(e.distance / 1000).toFixed(3) : ''}" style="width:100px"></label>
         <label class="f">&nbsp;<select id="rcDistPre"><option value="">Strecke …</option></select></label>
         <label class="f">Zielzeit<input id="rcGoal" value="${r.goal ? fmtDur(r.goal) : ''}" placeholder="h:mm:ss" style="width:100px"></label></div>
