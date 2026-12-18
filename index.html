@@ -290,6 +290,10 @@ input[type=date]{min-height:36px}
 /* Tag: Datum, Inhalt (Desktop unverändert, am Handy Kachel links wie in der Athleten-App) */
 .phc{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;font-size:11px;letter-spacing:.04em;color:var(--ph);border:1px solid color-mix(in srgb,var(--ph) 55%,transparent);background:color-mix(in srgb,var(--ph) 14%,transparent);vertical-align:1px}
 .sm-l{display:none}
+.pweeks{display:flex;flex-direction:column;gap:10px;margin-top:10px}.pwh{display:flex;justify-content:space-between;margin-bottom:4px}
+.pwd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.pwc{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:5px;min-height:46px;font-size:11.5px;display:flex;flex-direction:column;gap:3px}
+.pwi{line-height:1.25;overflow-wrap:anywhere}.pwi.note{font-style:italic;color:var(--t2)}.pwi .spi .ic{width:12px;height:12px}
+@media (max-width:640px){.pwd{grid-template-columns:1fr}.pwc{flex-direction:row;flex-wrap:wrap;min-height:0;align-items:baseline}.pwc>.muted{width:24px}}
 .ev[style*="--sc"]{border-left:3px solid var(--sc)}.wsp{display:grid;grid-template-columns:18px 1fr;gap:0 6px;align-items:center;font-size:12px;padding:3px 0;border-top:1px solid var(--line)}.wsp small{color:var(--t2)}.wsp .ic{width:15px;height:15px}
 .spi{display:inline-grid;margin-right:5px;vertical-align:-2px}.spi .ic{width:15px;height:15px}.chip .ic{width:16px;height:16px;vertical-align:-3px}
 .zmix{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin:8px 0 4px}.zmix span{min-width:3px}
@@ -1259,12 +1263,49 @@ async function planWorkout(aid, w, date) {
 }
 
 // =============== Workout-Bibliothek & Builder ===============
+const libTabs = () => `<div class="sport-tabs">${Object.entries(SPORTS).map(([k, s]) => `<button class="chip ${k === S.libSport ? 'on' : ''}" data-s="${k}">${s.icon} ${s.label} <small class="muted">${S.lib.filter(w => w.sport === k).length}</small></button>`).join('')}<button class="chip ${S.libSport === 'plans' ? 'on' : ''}" data-s="plans" style="margin-left:auto">${ICON.clip} Pläne <small class="muted">${(S.store?.plans || []).length}</small></button></div>`;
+// ---- Plan-Bibliothek: alle Plan-Vorlagen durchsuchen, Wochen ansehen, anwenden ----
+const planCat = p => p.data.src ? ((p.data.desc || '').split('\n')[0].split(' · ')[0] || 'Sonstige') : 'Eigene';
+function renderPlanLib() {
+  const plans = S.store?.plans || [], words = (S.planQ || '').toLowerCase().split(/\s+/).filter(Boolean), cats = [...new Set(plans.map(planCat))].sort();
+  const list = plans.filter(p => (!S.planCat || planCat(p) === S.planCat) && words.every(x => (p.name + ' ' + (p.data.desc || '').split('\n')[0]).toLowerCase().includes(x)));
+  if (!list.some(p => String(p.id) === String(S.planSel))) S.planSel = list[0]?.id || null;
+  const p = plans.find(x => String(x.id) === String(S.planSel));
+  $('#view').innerHTML = `${libTabs()}
+    <div class="side-main ${S.libOpen && p ? 'ed-open' : ''}"><div class="card"><h3 style="margin:0 0 8px">Pläne</h3>
+      <input type="search" id="planQ" placeholder="Plan suchen, z. B. 10km Anfänger …" value="${esc(S.planQ || '')}" style="width:100%;margin-bottom:8px">
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${['', ...cats].map(c => `<button class="chip ${(S.planCat || '') === c ? 'on' : ''}" data-pc="${esc(c)}">${c || 'Alle'}</button>`).join('')}</div>
+      ${list.map(x => `<div class="lib-item ${x === p ? 'on' : ''}" data-pid="${esc(x.id)}"><span>${esc(x.name)}</span><small>${planWeeks(x)} Wo</small></div>`).join('') || '<div class="muted small">Keine Pläne. Im Kalender bei einer Woche auf „Vorlage“ klicken oder Pläne importieren.</div>'}</div>
+    <div><button class="btn ed-back" id="edBack">‹ Alle Pläne</button><div class="card" id="planDet">${p ? planDetail(p) : '<div class="muted">Plan auswählen.</div>'}</div></div></div>`;
+  $$('.sport-tabs .chip').forEach(c => c.onclick = () => { S.libSport = c.dataset.s; S.libOpen = false; renderLib(); });
+  $$('[data-pc]').forEach(c => c.onclick = () => { S.planCat = c.dataset.pc; renderLib(); });
+  $$('[data-pid]').forEach(el => el.onclick = () => { S.planSel = el.dataset.pid; S.libOpen = true; renderLib(); if (PHONE) scrollTo(0, 0); });
+  $('#planQ').oninput = e => { S.planQ = e.target.value; const pos = e.target.selectionStart; renderLib(); const i = $('#planQ'); i.focus(); i.setSelectionRange(pos, pos); };
+  $('#edBack').onclick = () => { S.libOpen = false; renderLib(); };
+  if (p) { $('#plApply').onclick = () => applyPlanDialog(cur()?.id || S.athletes[0]?.id, p.id);
+    $('#plDel').onclick = async () => { if (!confirm(`Plan „${p.name}“ löschen?`)) return;
+      try { for (const id of [p.id, ...(p.partIds || [])]) await iv('DELETE', `athlete/0/workouts/${id}`); S.store.plans = S.store.plans.filter(x => x !== p); renderLib(); } catch (e) { status(e.message, true); } }; }
+}
+function planDetail(p) {
+  const n = planWeeks(p), items = p.data.items || [], dur = it => it.moving_time || (it.type && !SPORTS[sportOf(it.type)].strength ? totals(Object.assign({ sport: sportOf(it.type) }, parseWorkout(sportOf(it.type), it.description)), null).sec : 0) || 0;
+  let weeks = '';
+  for (let w = 0; w < n; w++) {
+    const wi = items.filter(it => it.day >= w * 7 && it.day < w * 7 + 7), h = wi.reduce((s, it) => s + dur(it), 0);
+    weeks += `<div class="pw"><div class="pwh"><b>Woche ${w + 1}</b><span class="small t2">${h ? '≈ ' + fmtH(h) : ''}</span></div><div class="pwd">${WD.map((d, i) => { const di = wi.filter(it => it.day === w * 7 + i);
+      return `<div class="pwc"><span class="small muted">${d}</span>${di.map(it => it.category === 'NOTE' ? `<div class="pwi note">${esc(it.name)}</div>` : `<div class="pwi"><span class="spi" style="color:${SPORTS[sportOf(it.type)].color}">${SPORTS[sportOf(it.type)].icon}</span>${esc(it.name)}</div>`).join('')}</div>`; }).join('')}</div></div>`;
+  }
+  return `<div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px"><div><h3 style="margin:0">${esc(p.name)}</h3><div class="small t2" style="margin-top:4px">${n} Wochen · ${items.filter(it => it.category === 'WORKOUT').length} Einheiten${p.data.src ? ' · ' + esc(p.data.src) : ''}</div></div>
+    <div class="row" style="gap:6px"><button class="btn danger sm" id="plDel">Löschen</button><button class="btn pri" id="plApply">Athlet zuweisen …</button></div></div>
+    ${p.data.desc ? `<details style="margin:10px 0"><summary class="small t2" style="cursor:pointer">Beschreibung</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">${esc(p.data.desc)}</div></details>` : ''}
+    <div class="pweeks">${weeks}</div>`;
+}
 function renderLib() {
+  if (S.libSport === 'plans') return renderPlanLib();
   const words = (S.libQ || '').toLowerCase().split(/\s+/).filter(Boolean);
   // Suche läuft über alle Sportarten
   const list = S.lib.filter(w => (words.length || w.sport === S.libSport) && words.every(x => (w.name + ' ' + (w.src || '')).toLowerCase().includes(x)));
   if (!list.some(w => w.id === S.sel)) S.sel = list[0]?.id || null;
-  $('#view').innerHTML = `<div class="sport-tabs">${Object.entries(SPORTS).map(([k, s]) => `<button class="chip ${k === S.libSport ? 'on' : ''}" data-s="${k}">${s.icon} ${s.label} <small class="muted">${S.lib.filter(w => w.sport === k).length}</small></button>`).join('')}</div>
+  $('#view').innerHTML = `${libTabs()}
     <div class="side-main ${S.libOpen && S.sel ? 'ed-open' : ''}"><div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">${SPORTS[S.libSport].label}</h3><div class="row" style="gap:6px"><label class="btn sm" title="Workout-Datei (.fit, .zwo, .erg, .mrc) oder ganze Bibliothek (.json) importieren">${ICON.folder} Import<input type="file" id="wFile" accept="${FILE_ACCEPT},.json" hidden></label><button class="btn sm pri" id="wNew">+ Neu</button></div></div>
       <input type="search" id="libQ" placeholder="🔍 Workout suchen (alle Sportarten) …" value="${esc(S.libQ || '')}" style="width:100%;margin-bottom:8px">
       ${list.map(w => { const t = totals(w, null); return `<div class="lib-item ${w.id === S.sel ? 'on' : ''}" data-id="${esc(w.id)}"><span>${words.length ? SPORTS[w.sport].icon + ' ' : ''}${esc(w.name)}${w.src ? ` <span class="pill" style="font-size:10px;padding:0 6px">${esc(w.src)}</span>` : ''}</span><small>${t.sec ? fmtH(t.sec) : ''}</small></div>`; }).join('') || (words.length ? '<div class="muted small">Nichts gefunden.</div>' : '<div class="muted small">Noch keine Workouts.</div>')}</div>
@@ -2267,23 +2308,34 @@ function saveTemplateDialog(aid, src) {
     };
   });
 }
-function applyPlanDialog(aid) {
+const planWeeks = p => p.data.weeks || Math.ceil(((p.data.items || []).reduce((m, it) => Math.max(m, it.day), 0) + 1) / 7);
+// Startmontag: „Beginnt am“ = Woche dieses Datums, „Endet am“ = letzte Planwoche ist die Woche dieses Datums (z. B. Renntag)
+const planStart = (p, mode, date) => mode === 'end' ? addDays(monday(parseYmd(date)), -7 * (planWeeks(p) - 1)) : monday(parseYmd(date));
+function applyPlanDialog(aid, preId) {
   const plans = S.store?.plans || [];
   openDialog(`<h2>${ICON.clip} Plan-Vorlage anwenden</h2>
     ${plans.length ? `${plans.length > 8 ? '<input type="search" id="apQ" placeholder="Vorlage suchen …" style="width:100%;margin-top:10px">' : ''}<select id="apPlan" size="${Math.min(10, Math.max(3, plans.length))}" style="width:100%;margin-top:10px">${plans.map(p => `<option value="${p.id}">${esc(p.name)} · ${p.data.weeks || '?'} Wo · ${(p.data.items || []).length} Einträge</option>`).join('')}</select>
-      <div class="row" style="margin:14px 0"><label class="f">Athlet<select id="apAth">${athOpts(aid)}</select></label><label class="f">Start (Woche ab)<input type="date" id="apFrom" value="${ymd(addDays(monday(new Date()), 7))}"></label></div>
+      <div class="row" style="margin:14px 0"><label class="f">Athlet<select id="apAth">${athOpts(aid)}</select></label>
+        <label class="f">Zeitpunkt<select id="apMode"><option value="start">Plan beginnt am</option><option value="end">Plan endet am</option></select></label>
+        <label class="f">Datum<input type="date" id="apFrom" value="${ymd(addDays(monday(new Date()), 7))}"></label></div><div id="apSpan" class="small" style="margin-bottom:6px"></div>
       <div id="apDesc" class="small t2" style="white-space:pre-wrap;max-height:140px;overflow:auto"></div><div id="apRes" class="small t2"></div>
       <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn danger" id="apDel">Vorlage löschen</button><div class="row"><button class="btn" onclick="closeDialog()">Abbrechen</button><button class="btn pri" id="apOk">Anwenden</button></div></div>`
       : '<p class="t2">Noch keine Vorlagen. Im Kalender bei einer Woche auf „Vorlage“ klicken.</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDialog()">Schließen</button></div>'}`, () => {
     if (!plans.length) return;
-    $('#apPlan').value = plans[0].id;
-    const showDesc = () => { const p = plans.find(x => String(x.id) === $('#apPlan').value); $('#apDesc').textContent = p?.data?.desc || ''; };
-    $('#apPlan').onchange = showDesc; showDesc();
+    $('#apPlan').value = String(plans.find(x => String(x.id) === String(preId))?.id || plans[0].id);
+    const sel = () => plans.find(x => String(x.id) === $('#apPlan').value);
+    const span = () => { const p = sel(); if (!p || !$('#apFrom').value) return; const s0 = planStart(p, $('#apMode').value, $('#apFrom').value), e0 = addDays(s0, 7 * planWeeks(p) - 1);
+      $('#apSpan').innerHTML = `Läuft von <b>${dLong(s0)}</b> bis <b>${dLong(e0)}</b> (${planWeeks(p)} Wochen)${s0 < monday(new Date()) ? ' <span style="color:var(--warn)">· beginnt in der Vergangenheit, vergangene Tage werden ausgelassen</span>' : ''}`; };
+    const showDesc = () => { $('#apDesc').textContent = sel()?.data?.desc || ''; span(); };
+    $('#apPlan').onchange = showDesc; showDesc(); $('#apFrom').oninput = span;
+    // „endet am“: nächsten Wettkampf als Enddatum vorschlagen
+    $('#apMode').onchange = async () => { if ($('#apMode').value === 'end') { const r = ((await events($('#apAth').value, ymd(new Date()), ymd(addDays(new Date(), 365))).catch(() => [])) || []).filter(isRace).sort((x, y) => (x.category === 'RACE_A' ? 0 : 1) - (y.category === 'RACE_A' ? 0 : 1) || x.start_date_local.localeCompare(y.start_date_local))[0];
+      if (r) $('#apFrom').value = r.start_date_local.slice(0, 10); } span(); };
     if ($('#apQ')) $('#apQ').oninput = e => { const w = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
       [...$('#apPlan').options].forEach(o => o.hidden = !w.every(x => o.text.toLowerCase().includes(x))); };
     $('#apOk').onclick = async () => {
-      const p = plans.find(x => String(x.id) === $('#apPlan').value), tAid = $('#apAth').value, start = monday(parseYmd($('#apFrom').value)); if (!p) return;
-      try { const out = (p.data.items || []).map((it, i) => { const d = ymd(addDays(start, it.day)); return evCopy(it, d, it.category === 'WORKOUT' ? `plan:${p.id}:${i}:${d}` : null); });
+      const p = sel(), tAid = $('#apAth').value; if (!p || !$('#apFrom').value) return; const start = planStart(p, $('#apMode').value, $('#apFrom').value), today = ymd(new Date());
+      try { const out = (p.data.items || []).map((it, i) => { const d = ymd(addDays(start, it.day)); return d < today ? null : evCopy(it, d, it.category === 'WORKOUT' ? `plan:${p.id}:${i}:${d}` : null); }).filter(Boolean);
         await iv('POST', `athlete/${tAid}/events/bulk?upsert=true`, out); closeDialog(); status(`„${esc(p.name)}“ angewendet: ${out.length} Einträge`); render(); }
       catch (e) { $('#apRes').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     };
