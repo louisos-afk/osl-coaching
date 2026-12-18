@@ -2442,7 +2442,7 @@ function applyPlanDialog(aid, preId) {
     ${plans.length ? `${plans.length > 8 ? '<input type="search" id="apQ" placeholder="Vorlage suchen …" style="width:100%;margin-top:10px">' : ''}<select id="apPlan" size="${Math.min(10, Math.max(3, plans.length))}" style="width:100%;margin-top:10px">${plans.map(p => `<option value="${p.id}">${esc(p.name)} · ${p.data.weeks || '?'} Wo · ${(p.data.items || []).length} Einträge</option>`).join('')}</select>
       <div class="row" style="margin:14px 0"><label class="f">Athlet<select id="apAth">${athOpts(aid)}</select></label>
         <label class="f">Zeitpunkt<select id="apMode"><option value="start">Plan beginnt am</option><option value="end">Plan endet am</option></select></label>
-        <label class="f">Datum<input type="date" id="apFrom" value="${ymd(addDays(monday(new Date()), 7))}"></label></div><div id="apSpan" class="small" style="margin-bottom:6px"></div><div id="apWarn"></div>
+        <label class="f">Datum<input type="date" id="apFrom" value="${ymd(addDays(monday(new Date()), 7))}"></label></div><div id="apAfter" class="row" style="gap:6px;flex-wrap:wrap;margin:-4px 0 10px"></div><div id="apSpan" class="small" style="margin-bottom:6px"></div><div id="apWarn"></div>
       <div id="apDesc" class="small t2" style="white-space:pre-wrap;max-height:140px;overflow:auto"></div><div id="apRes" class="small t2"></div>
       <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn danger" id="apDel">Vorlage löschen</button><div class="row"><button class="btn" onclick="closeDialog()">Abbrechen</button><button class="btn pri" id="apOk">Anwenden</button></div></div>`
       : '<p class="t2">Noch keine Vorlagen. Im Kalender bei einer Woche auf „Vorlage“ klicken.</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDialog()">Schließen</button></div>'}`, () => {
@@ -2453,7 +2453,11 @@ function applyPlanDialog(aid, preId) {
       const aid2 = $('#apAth').value; sportSettings(aid2).then(set => { const w = $('#apWarn'); if (w) w.innerHTML = thrWarn(missingThr((p.data.items || []).filter(it => it.category === 'WORKOUT').map(it => sportOf(it.type)), set), S.athletes.find(x => x.id === aid2)?.name); }).catch(() => {});
       $('#apSpan').innerHTML = `Läuft von <b>${dLong(s0)}</b> bis <b>${dLong(e0)}</b> (${planWeeks(p)} Wochen)${s0 < monday(new Date()) ? ' <span style="color:var(--warn)">· beginnt in der Vergangenheit, vergangene Tage werden ausgelassen</span>' : ''}`; };
     const showDesc = () => { $('#apDesc').textContent = sel()?.data?.desc || ''; span(); };
-    $('#apPlan').onchange = showDesc; showDesc(); $('#apFrom').oninput = span; $('#apAth').onchange = span;
+    // 1 Klick: neuen Plan direkt im Anschluss an einen schon eingetragenen Plan starten (Montag nach dessen letzter Woche)
+    const after = async () => { const box = $('#apAfter'); box.innerHTML = ''; let list = []; try { list = await activePlans($('#apAth').value); } catch {}
+      box.innerHTML = list.map(b => { const st = ymd(addDays(monday(parseYmd(b.to)), 7)); return `<button class="chip" data-after="${st}">Im Anschluss an ${esc(b.plan?.name || 'Plan')} · ab ${dLong(parseYmd(st))}</button>`; }).join('');
+      $$('[data-after]').forEach(x => x.onclick = ev => { ev.preventDefault(); $('#apMode').value = 'start'; $('#apFrom').value = x.dataset.after; $$('[data-after]').forEach(y => y.classList.toggle('on', y === x)); span(); }); };
+    $('#apPlan').onchange = showDesc; showDesc(); $('#apFrom').oninput = span; $('#apAth').onchange = () => { span(); after(); }; after();
     // „endet am“: nächsten Wettkampf als Enddatum vorschlagen
     $('#apMode').onchange = async () => { if ($('#apMode').value === 'end') { const r = ((await events($('#apAth').value, ymd(new Date()), ymd(addDays(new Date(), 365))).catch(() => [])) || []).filter(isRace).sort((x, y) => (x.category === 'RACE_A' ? 0 : 1) - (y.category === 'RACE_A' ? 0 : 1) || x.start_date_local.localeCompare(y.start_date_local))[0];
       if (r) $('#apFrom').value = r.start_date_local.slice(0, 10); } span(); };
