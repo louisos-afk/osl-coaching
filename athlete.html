@@ -295,6 +295,7 @@ input[type=date]{min-height:36px}
 .zmix-l{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--t2)}.zmix-l i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
 .ckin{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ckin button{border:1px solid var(--line2);background:var(--card2);color:var(--text);border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;cursor:pointer}
 .ckin button.on{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);font-weight:600}
+.cktip{margin-top:12px;padding:10px 12px;border-radius:12px;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 9%,transparent);font-size:14px}
 .wkprog{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}.wkprog i{display:block;height:100%;background:var(--accent)}
 .evs{display:contents}.free{display:none}.dt span{font-weight:inherit}.day .mo{font-style:normal}
 #tabs .ti{display:inline-grid;place-items:center;margin-right:6px;color:var(--muted)}#tabs button.on .ti{color:var(--accent)}
@@ -1204,6 +1205,18 @@ function profileBar(w, set, h = 40) {
   return `<div class="profile" style="height:${h}px">${fl.map(x => `<div style="flex:${Math.max(x.sec, 1)};height:${Math.max(6, x.f / max * 100)}%;background:${c};opacity:${0.35 + 0.65 * Math.min(1, x.f / max)}"></div>`).join('')}</div>`;
 }
 
+// ---------- Vorschlag nach Check-in: Umfang anpassen, bei Müdigkeit Intensität raus ----------
+const CK_ADJ = { Top: [1.15, 'Du bist fit: bis zu 15 % mehr Umfang, aber nur im lockeren Teil. Intervalle wie geplant.'], Gut: [1, 'Trainiere wie geplant.'],
+  Okay: [1, 'Trainiere wie geplant, die lockeren Teile bewusst ruhig.'], 'Müde': [0.8, 'Etwa 20 % weniger Umfang. Bei Intervallen eine Wiederholung weniger.'],
+  'Erschöpft': [0.6, 'Heute nur locker und etwa 40 % kürzer. Intervalle weglassen.'], Krank: [0, 'Heute pausieren und auskurieren.'], Verletzt: [0, 'Heute pausieren und deinem Coach Bescheid geben.'] };
+function ckTip(label, evs, set) {
+  const a = CK_ADJ[label]; if (!a) return '';
+  const rows = a[0] && a[0] !== 1 ? evs.filter(e => e.category === 'WORKOUT').map(e => { const w = wOf(e), t = totals(w, set), sec = e.moving_time || t.sec, m = e.distance || t.m; if (!sec) return '';
+    const hard = a[0] <= 0.6 && flatten(w, set).some(x => x.f >= 0.95);
+    return `<div class="small" style="margin-top:6px"><b>${esc(e.name)}:</b> ${fmtH(sec * a[0])}${m ? ` · ≈ ${km(m * a[0])} km` : ''} statt ${fmtH(sec)}${hard ? ', locker statt Intervalle' : ''}</div>`; }).join('') : '';
+  return `<div class="cktip" style="--c:${CHECKIN.find(c => c[0] === label)[3]}"><b>Vorschlag:</b> ${a[1]}${rows}<div class="small muted" style="margin-top:6px">Dein Plan bleibt unverändert, dein Coach sieht den Check-in.</div></div>`;
+}
+
 // ---------- Plan ----------
 async function renderPlan() {
   loading();
@@ -1224,9 +1237,9 @@ async function renderPlan() {
   const phs = Object.assign({}, opts?.data?.phases, S.phNote), phChip = wk => { const p = PHASES[phs[wk]]; return p ? ` <span class="phc" style="--ph:${p.c}" title="Trainingsphase">${p.l}</span>` : ''; };
   h += `<h2 class="sec">Heute · ${WD[today.getDay()]} ${dShort(today)}${phChip(ymd(mon))}</h2>`;
   // Check-in: wie fühlst du dich heute? (landet im Wellness-Eintrag, der Coach sieht es)
-  const ck = checkinOf((well || [])[0]);
+  const ck = checkinOf((well || [])[0]), openToday = todayEv.filter(e => !match[e.id]);
   h += `<div class="card" id="ckCard" style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><b>Wie fühlst du dich heute?</b>${ck ? '<span class="small t2 ckmsg">gespeichert</span>' : ''}</div>
-    <div class="ckin">${CHECKIN.map(c => `<button data-ck="${c[0]}" style="--c:${c[3]}" class="${ck && ck[0] === c[0] ? 'on' : ''}">${c[0]}</button>`).join('')}</div></div>`;
+    <div class="ckin">${CHECKIN.map(c => `<button data-ck="${c[0]}" style="--c:${c[3]}" class="${ck && ck[0] === c[0] ? 'on' : ''}">${c[0]}</button>`).join('')}</div><div id="ckTip">${ck ? ckTip(ck[0], openToday, set) : ''}</div></div>`;
   // Wochenfortschritt: absolviert gegen geplant
   const sun = ymd(addDays(mon, 6)), wkEv = evs.filter(e => e.category === 'WORKOUT' && e.start_date_local.slice(0, 10) <= sun);
   const plan = wkEv.reduce((o, e) => { const tt = totals(wOf(e), set); o.sec += e.moving_time || tt.sec || 0; o.m += e.distance || tt.m || 0; return o; }, { sec: 0, m: 0 });
@@ -1276,6 +1289,7 @@ async function renderPlan() {
   $('#view').innerHTML = `<div id="pushHint"></div>` + h;
   $$('[data-ck]').forEach(b => b.onclick = async () => { $$('[data-ck]').forEach(x => x.classList.toggle('on', x === b));
     const msg = txt => { const c = $('#ckCard .row'); c.querySelector('.ckmsg')?.remove(); c.insertAdjacentHTML('beforeend', `<span class="small t2 ckmsg">${esc(txt)}</span>`); };
+    $('#ckTip').innerHTML = ckTip(b.dataset.ck, todayEv.filter(e => !match[e.id]), set);
     try { await saveCheckin(id, t, b.dataset.ck); msg('gespeichert, dein Coach sieht es'); } catch (e) { msg(e.message); } });
   // Einmaliger Hinweis, solange Benachrichtigungen aus sind
   if (!LS.get('pushHintOff', false)) pushState().then(st => { const el = $('#pushHint'); if (!el || !['off', 'install'].includes(st)) return;
