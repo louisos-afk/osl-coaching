@@ -589,6 +589,10 @@ function flatten(w, set) {
 function tally(T, sp, e, set, act) { const v = T.sp[sp] = T.sp[sp] || { p: 0, pm: 0, sec: 0, m: 0 };
   if (e) { const w = Object.assign({ sport: sp }, parseWorkout(sp, e.description || '')), t = SPORTS[sp].strength ? { sec: 0, m: 0 } : totals(w, set); v.p += e.moving_time || t.sec || 0; v.pm += e.distance || t.m || 0; }
   if (act) { v.sec += act.moving_time || 0; v.m += act.distance || 0; } }
+// Hinweis, wenn dem Athleten die Schwelle für eine Sportart fehlt (dann bleiben Prozentziele ohne Pace/Watt)
+const THR_NAME = { Run: 'Lauf-Schwellenpace', Ride: 'FTP', Swim: 'CSS' };
+const missingThr = (sports, set) => [...new Set(sports)].filter(k => THR_NAME[k] && !thrFor(set, k)).map(k => THR_NAME[k]);
+const thrWarn = (miss, name) => miss.length ? `<div class="small" style="color:var(--warn);margin-top:6px">${esc(name || 'Athlet')}: ${miss.join(', ')} fehlt, Prozentziele werden nicht in Pace/Watt umgerechnet. Im Reiter „Schwellen“ eintragen.</div>` : '';
 function planDist(e, set) { if (e.distance) return { m: e.distance, est: false };
   if (e.category !== 'WORKOUT' || sportOf(e.type) !== 'Run' || !set) return { m: 0, est: false };
   try { return { m: totals(Object.assign({ sport: 'Run' }, parseWorkout('Run', e.description || '')), set).m || 0, est: true }; } catch { return { m: 0, est: false }; } }
@@ -1190,7 +1194,7 @@ async function planDialog(date, wid) {
     $('#dlg').classList.add('wide');
     const prev = async () => { if (!edit) { $('#plPrev').innerHTML = ''; return; }
       const aid = $('#plAth').value, set = await sportSettings(aid).catch(() => null), t = totals(edit, set);
-      $('#plPrev').innerHTML = `<div class="small t2">${[t.sec ? 'ca. ' + fmtH(t.sec) : '', t.m ? km(t.m) + ' km' : ''].filter(Boolean).join(' · ')}</div>${SPORTS[edit.sport].strength ? '' : tssLine(predictTSS(edit, set, edit.sport === 'Run' ? await powerModel(aid) : null)) + zoneMix(edit, set)}`; };
+      $('#plPrev').innerHTML = thrWarn(missingThr([edit.sport], set), S.athletes.find(x => x.id === aid)?.name) + `<div class="small t2">${[t.sec ? 'ca. ' + fmtH(t.sec) : '', t.m ? km(t.m) + ' km' : ''].filter(Boolean).join(' · ')}</div>${SPORTS[edit.sport].strength ? '' : tssLine(predictTSS(edit, set, edit.sport === 'Run' ? await powerModel(aid) : null)) + zoneMix(edit, set)}`; };
     const pick = (w, isQuick) => {
       edit = JSON.parse(JSON.stringify(w)); edit.id = isQuick ? 'q' + Date.now().toString(36) : w.id; base = w.name; auto = isQuick; qName = isQuick ? w.name : null;
       if (auto) edit.name = autoName(base, edit);
@@ -2317,7 +2321,7 @@ function applyPlanDialog(aid, preId) {
     ${plans.length ? `${plans.length > 8 ? '<input type="search" id="apQ" placeholder="Vorlage suchen …" style="width:100%;margin-top:10px">' : ''}<select id="apPlan" size="${Math.min(10, Math.max(3, plans.length))}" style="width:100%;margin-top:10px">${plans.map(p => `<option value="${p.id}">${esc(p.name)} · ${p.data.weeks || '?'} Wo · ${(p.data.items || []).length} Einträge</option>`).join('')}</select>
       <div class="row" style="margin:14px 0"><label class="f">Athlet<select id="apAth">${athOpts(aid)}</select></label>
         <label class="f">Zeitpunkt<select id="apMode"><option value="start">Plan beginnt am</option><option value="end">Plan endet am</option></select></label>
-        <label class="f">Datum<input type="date" id="apFrom" value="${ymd(addDays(monday(new Date()), 7))}"></label></div><div id="apSpan" class="small" style="margin-bottom:6px"></div>
+        <label class="f">Datum<input type="date" id="apFrom" value="${ymd(addDays(monday(new Date()), 7))}"></label></div><div id="apSpan" class="small" style="margin-bottom:6px"></div><div id="apWarn"></div>
       <div id="apDesc" class="small t2" style="white-space:pre-wrap;max-height:140px;overflow:auto"></div><div id="apRes" class="small t2"></div>
       <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn danger" id="apDel">Vorlage löschen</button><div class="row"><button class="btn" onclick="closeDialog()">Abbrechen</button><button class="btn pri" id="apOk">Anwenden</button></div></div>`
       : '<p class="t2">Noch keine Vorlagen. Im Kalender bei einer Woche auf „Vorlage“ klicken.</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDialog()">Schließen</button></div>'}`, () => {
@@ -2325,9 +2329,10 @@ function applyPlanDialog(aid, preId) {
     $('#apPlan').value = String(plans.find(x => String(x.id) === String(preId))?.id || plans[0].id);
     const sel = () => plans.find(x => String(x.id) === $('#apPlan').value);
     const span = () => { const p = sel(); if (!p || !$('#apFrom').value) return; const s0 = planStart(p, $('#apMode').value, $('#apFrom').value), e0 = addDays(s0, 7 * planWeeks(p) - 1);
+      const aid2 = $('#apAth').value; sportSettings(aid2).then(set => { const w = $('#apWarn'); if (w) w.innerHTML = thrWarn(missingThr((p.data.items || []).filter(it => it.category === 'WORKOUT').map(it => sportOf(it.type)), set), S.athletes.find(x => x.id === aid2)?.name); }).catch(() => {});
       $('#apSpan').innerHTML = `Läuft von <b>${dLong(s0)}</b> bis <b>${dLong(e0)}</b> (${planWeeks(p)} Wochen)${s0 < monday(new Date()) ? ' <span style="color:var(--warn)">· beginnt in der Vergangenheit, vergangene Tage werden ausgelassen</span>' : ''}`; };
     const showDesc = () => { $('#apDesc').textContent = sel()?.data?.desc || ''; span(); };
-    $('#apPlan').onchange = showDesc; showDesc(); $('#apFrom').oninput = span;
+    $('#apPlan').onchange = showDesc; showDesc(); $('#apFrom').oninput = span; $('#apAth').onchange = span;
     // „endet am“: nächsten Wettkampf als Enddatum vorschlagen
     $('#apMode').onchange = async () => { if ($('#apMode').value === 'end') { const r = ((await events($('#apAth').value, ymd(new Date()), ymd(addDays(new Date(), 365))).catch(() => [])) || []).filter(isRace).sort((x, y) => (x.category === 'RACE_A' ? 0 : 1) - (y.category === 'RACE_A' ? 0 : 1) || x.start_date_local.localeCompare(y.start_date_local))[0];
       if (r) $('#apFrom').value = r.start_date_local.slice(0, 10); } span(); };

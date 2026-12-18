@@ -281,7 +281,7 @@ function athleteTarget(sport, st, set) {
     return `≈ ${fmtPace(thr * Math.min(f + 0.03, 1.2), per)}–${fmtPace(thr * Math.max(f - 0.03, 0.4), per)} ${unit}`;
   }
   const t = stepTargetText(sport, st, set);
-  return t ? t.replace(/(\/km|\/100m)$/, ' $1') : esc(stepText(sport, st).slice(2));
+  return t ? t.replace(/(\/km|\/100m)$/, ' $1') : esc(stepText(sport, st).slice(2)) + (!thrFor(set, sport) && THR_NAME[sport] ? ` <span class="small muted">(${THR_NAME[sport]} fehlt)</span>` : '');
 }
 function hrNote(sport, st, set) { const m = st.mode || 'pct'; return (m === 'hrz' || m === 'lthr') && sport !== 'Ride' ? 'Puls ' + stepTargetText(sport, st, set) : ''; }
 function durTxt(st) { return st.unit === 'm' ? `${st.dur} min` : st.unit === 's' ? `${st.dur} s` : st.unit === 'km' ? `${String(st.dur).replace('.', ',')} km` : `${st.dur} m`; }
