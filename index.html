@@ -1333,6 +1333,24 @@ const libTabs = () => `<div class="sport-tabs">${Object.entries(SPORTS).map(([k,
 // ---- Plan-Bibliothek: alle Plan-Vorlagen durchsuchen, Wochen ansehen, anwenden ----
 const PLAN_CATS = ['Laufen', 'Radfahren', 'Schwimmen', 'Triathlon', 'Duathlon'];
 const planCat = p => { const c = (p.data.desc || '').split('\n')[0].split(' · ')[0]; return PLAN_CATS.includes(c) ? c : 'Eigene'; };
+// Zugewiesenen Plan wieder aus dem Kalender eines Athleten löschen (ab heute; Erledigtes und Vergangenes bleibt)
+function removePlanDialog(p) {
+  const noteNames = new Set((p.data.items || []).filter(it => it.category === 'NOTE').map(it => it.name));
+  const find = async aid => { const t = ymd(new Date()), ev = (await iv('GET', `athlete/${aid}/events?oldest=${t}&newest=${ymd(addDays(new Date(), 7 * (planWeeks(p) + 60)))}`)) || [];
+    return ev.filter(e => { const x = String(e.external_id || ''); return x.startsWith(`plan:${p.id}:`) || x.startsWith(`plannote:${p.id}:`) || (e.category === 'NOTE' && !x && noteNames.has(e.name)); }); };
+  openDialog(`<h2>Plan aus Kalender entfernen</h2><p class="t2">${esc(p.name)}: alle Einheiten dieses Plans ab heute löschen. Vergangene Tage bleiben.</p>
+    <label class="f">Athlet<select id="rmAth">${athOpts(cur()?.id)}</select></label><div id="rmInfo" class="small" style="margin:10px 0"><span class="spin"></span></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDialog()">Abbrechen</button><button class="btn danger" id="rmOk" disabled>Löschen</button></div>`, () => {
+    let hits = [];
+    const load = async () => { $('#rmOk').disabled = true; $('#rmInfo').innerHTML = '<span class="spin"></span>';
+      try { hits = await find($('#rmAth').value); $('#rmInfo').innerHTML = hits.length ? `<b>${hits.length} Einträge</b> gefunden, vom ${dLong(parseYmd(hits.map(e => e.start_date_local).sort()[0]))} bis ${dLong(parseYmd(hits.map(e => e.start_date_local).sort().pop()))}. Das lässt sich nicht rückgängig machen.` : 'Keine Einträge dieses Plans ab heute gefunden.'; $('#rmOk').disabled = !hits.length; }
+      catch (e) { $('#rmInfo').innerHTML = `<span class="err">${esc(e.message)}</span>`; } };
+    $('#rmAth').onchange = load; load();
+    $('#rmOk').onclick = async () => { const aid = $('#rmAth').value; $('#rmOk').disabled = true; let n = 0;
+      try { for (const e of hits) { await iv('DELETE', `athlete/${aid}/events/${e.id}`); n++; $('#rmInfo').innerHTML = `<span class="spin"></span> Lösche ${n} / ${hits.length} …`; }
+        closeDialog(); status(`${n} Einträge von „${esc(p.name)}“ gelöscht`); } catch (e) { $('#rmInfo').innerHTML = `<span class="err">${esc(e.message)} (${n} gelöscht)</span>`; } };
+  });
+}
 function renderPlanLib() {
   const plans = S.store?.plans || [], words = (S.planQ || '').toLowerCase().split(/\s+/).filter(Boolean), cats = [...new Set(plans.map(planCat))].sort();
   const list = plans.filter(p => (!S.planCat || planCat(p) === S.planCat) && words.every(x => (p.name + ' ' + (p.data.desc || '').split('\n')[0]).toLowerCase().includes(x)));
@@ -1349,7 +1367,7 @@ function renderPlanLib() {
   $$('[data-pid]').forEach(el => el.onclick = () => { S.planSel = el.dataset.pid; S.libOpen = true; renderLib(); if (PHONE) scrollTo(0, 0); });
   $('#planQ').oninput = e => { S.planQ = e.target.value; const pos = e.target.selectionStart; renderLib(); const i = $('#planQ'); i.focus(); i.setSelectionRange(pos, pos); };
   $('#edBack').onclick = () => { S.libOpen = false; renderLib(); };
-  if (p) { $('#plApply').onclick = () => applyPlanDialog(cur()?.id || S.athletes[0]?.id, p.id);
+  if (p) { $('#plApply').onclick = () => applyPlanDialog(cur()?.id || S.athletes[0]?.id, p.id); $('#plRm').onclick = () => removePlanDialog(p);
     $('#plDel').onclick = async () => { if (!confirm(`Plan „${p.name}“ löschen?`)) return;
       try { for (const id of [p.id, ...(p.partIds || [])]) await iv('DELETE', `athlete/0/workouts/${id}`); S.store.plans = S.store.plans.filter(x => x !== p); renderLib(); } catch (e) { status(e.message, true); } }; }
 }
@@ -1362,7 +1380,7 @@ function planDetail(p) {
       return `<div class="pwc"><span class="small muted">${d}</span>${di.map(it => it.category === 'NOTE' ? `<div class="pwi note">${esc(it.name)}</div>` : `<div class="pwi"><span class="spi" style="color:${SPORTS[sportOf(it.type)].color}">${SPORTS[sportOf(it.type)].icon}</span>${esc(it.name)}</div>`).join('')}</div>`; }).join('')}</div></div>`;
   }
   return `<div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px"><div><h3 style="margin:0">${esc(p.name)}</h3><div class="small t2" style="margin-top:4px">${n} Wochen · ${items.filter(it => it.category === 'WORKOUT').length} Einheiten</div></div>
-    <div class="row" style="gap:6px"><button class="btn danger sm" id="plDel">Löschen</button><button class="btn pri" id="plApply">Athlet zuweisen …</button></div></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn danger sm" id="plDel">Vorlage löschen</button><button class="btn sm" id="plRm">Aus Kalender entfernen …</button><button class="btn pri" id="plApply">Athlet zuweisen …</button></div></div>
     ${p.data.desc ? `<details style="margin:10px 0"><summary class="small t2" style="cursor:pointer">Beschreibung</summary><div class="small" style="white-space:pre-wrap;margin-top:6px">${esc(p.data.desc)}</div></details>` : ''}
     <div class="pweeks">${weeks}</div>`;
 }
@@ -2425,7 +2443,7 @@ function applyPlanDialog(aid, preId) {
       [...$('#apPlan').options].forEach(o => o.hidden = !w.every(x => o.text.toLowerCase().includes(x))); };
     $('#apOk').onclick = async () => {
       const p = sel(), tAid = $('#apAth').value; if (!p || !$('#apFrom').value) return; const start = planStart(p, $('#apMode').value, $('#apFrom').value), today = ymd(new Date());
-      try { const out = (p.data.items || []).map((it, i) => { const d = ymd(addDays(start, it.day)); return d < today ? null : evCopy(it, d, it.category === 'WORKOUT' ? `plan:${p.id}:${i}:${d}` : null); }).filter(Boolean);
+      try { const out = (p.data.items || []).map((it, i) => { const d = ymd(addDays(start, it.day)); return d < today ? null : evCopy(it, d, it.category === 'WORKOUT' ? `plan:${p.id}:${i}:${d}` : it.category === 'NOTE' ? `plannote:${p.id}:${i}:${d}` : null); }).filter(Boolean);
         await iv('POST', `athlete/${tAid}/events/bulk?upsert=true`, out); closeDialog(); status(`„${esc(p.name)}“ angewendet: ${out.length} Einträge`); render(); }
       catch (e) { $('#apRes').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     };
