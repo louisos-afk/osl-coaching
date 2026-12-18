@@ -704,15 +704,22 @@ const FOLDER = 'Coaching-App', IMPORT_PREFIX = 'OSL: ';
 // Ganze Bibliothek aus einer JSON-Datei {format:'osl-library-v1', source, workouts:[{name, sport, desc, blocks|ex, dur}]} in einen eigenen Ordner laden.
 // Bereits vorhandene Namen werden übersprungen, ein abgebrochener Import kann also einfach wiederholt werden.
 // Trainingspläne {plans:[{name, weeks, desc, items:[{day, workout}]}]} als Plan-Vorlagen speichern (wie „Vorlage“ im Kalender)
+const PLAN_CHUNK = 40000, PLAN_PART = 'PlanTeil: ';
 async function importPlans(d) {
   if (!S.store) await loadStore();
   const have = new Set(S.store.plans.map(p => p.name)), todo = d.plans.filter(p => p && typeof p.name === 'string' && Array.isArray(p.items) && !have.has(p.name));
   let done = 0, fail = 0; const errs = [];
   for (const p of todo) {
-    const items = p.items.filter(it => it.workout && SPORTS[it.workout.sport]).map(it => { const w = Object.assign({ desc: '', blocks: [], ex: [] }, it.workout);
+    const items = p.items.filter(it => it.note || (it.workout && SPORTS[it.workout.sport])).map(it => { if (it.note) return { day: it.day, category: 'NOTE', name: it.note.name, description: it.note.description || '' };
+      const w = Object.assign({ desc: '', blocks: [], ex: [] }, it.workout);
       return { day: it.day, category: 'WORKOUT', type: w.sport, name: w.name, description: workoutDescription(w), moving_time: SPORTS[w.sport].strength ? (w.dur || 45) * 60 : null }; });
-    const data = { weeks: p.weeks, desc: p.desc || '', src: d.source || '', items };
-    try { const r = await iv('POST', 'athlete/0/workouts', { folder_id: S.store.folderId, name: 'Plan: ' + p.name, type: 'Other', description: JSON.stringify(data) }); S.store.plans.push({ id: r.id, name: p.name, data }); }
+    // große Pläne in Teile von höchstens PLAN_CHUNK Zeichen aufteilen (ein intervals-Eintrag je Teil)
+    const chunks = [[]]; let len = 0;
+    for (const it of items) { const l = JSON.stringify(it).length; if (len + l > PLAN_CHUNK && chunks[chunks.length - 1].length) { chunks.push([]); len = 0; } chunks[chunks.length - 1].push(it); len += l; }
+    const data = { weeks: p.weeks, desc: p.desc || '', src: d.source || '', items: chunks[0], parts: chunks.length };
+    try { const r = await iv('POST', 'athlete/0/workouts', { folder_id: S.store.folderId, name: 'Plan: ' + p.name, type: 'Other', description: JSON.stringify(data) }); const partIds = [];
+      for (let i = 1; i < chunks.length; i++) partIds.push((await iv('POST', 'athlete/0/workouts', { folder_id: S.store.folderId, name: `${PLAN_PART}${p.name} #${i + 1}`, type: 'Other', description: JSON.stringify({ items: chunks[i] }) })).id);
+      S.store.plans.push({ id: r.id, name: p.name, partIds, data: Object.assign({}, data, { items }) }); }
     catch (e) { fail++; errs.push(p.name + ': ' + e.message); if (/Tageslimit/.test(e.message)) break; }
     done++; status(`<span class="spin"></span> Importiere Pläne ${done} / ${todo.length} …`);
   }
@@ -2079,7 +2086,10 @@ async function loadStore() {
   if (!f) f = await iv('POST', 'athlete/0/folders', { type: 'FOLDER', name: DATA_FOLDER });
   const items = f.children || [], st = items.find(x => x.name === '_settings');
   S.store = { folderId: f.id, settingsId: st?.id || null, settings: st ? parseJson(st.description) : {},
-    plans: items.filter(x => (x.name || '').startsWith('Plan: ')).map(x => ({ id: x.id, name: x.name.slice(6), data: parseJson(x.description) })).sort((a, b) => a.name.localeCompare(b.name)) };
+    plans: items.filter(x => (x.name || '').startsWith('Plan: ')).map(x => { const name = x.name.slice(6), data = parseJson(x.description), partIds = [];
+      // aufgeteilte Pläne wieder zusammensetzen
+      for (let i = 2; i <= (data.parts || 1); i++) { const pt = items.find(y => y.name === `${PLAN_PART}${name} #${i}`); if (pt) { partIds.push(pt.id); data.items = (data.items || []).concat(parseJson(pt.description).items || []); } }
+      return { id: x.id, name, partIds, data }; }).sort((a, b) => a.name.localeCompare(b.name)) };
 }
 async function saveSettings() {
   const body = { name: '_settings', type: 'Other', description: JSON.stringify(S.store.settings) };
@@ -2270,7 +2280,7 @@ function applyPlanDialog(aid) {
       catch (e) { $('#apRes').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     };
     $('#apDel').onclick = async () => { const p = plans.find(x => String(x.id) === $('#apPlan').value); if (!p || !confirm(`Vorlage „${p.name}“ löschen?`)) return;
-      try { await iv('DELETE', `athlete/0/workouts/${p.id}`); S.store.plans = S.store.plans.filter(x => x !== p); applyPlanDialog(aid); } catch (e) { alert(e.message); } };
+      try { for (const id of [p.id, ...(p.partIds || [])]) await iv('DELETE', `athlete/0/workouts/${id}`); S.store.plans = S.store.plans.filter(x => x !== p); applyPlanDialog(aid); } catch (e) { alert(e.message); } };
   });
 }
 function bindDnD(aid) {
