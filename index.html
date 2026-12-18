@@ -1539,6 +1539,9 @@ const ICON = {
   plus: SVG('<path d="M12 5v14M5 12h14"/>'),
   bell: SVG('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
 };
+// Doppeltipp-Schutz: Hauptknöpfe in Dialogen reagieren 1,5 s lang nur einmal (sonst z. B. doppelt angelegte Termine)
+document.addEventListener('click', ev => { const b = ev.target.closest('dialog .btn.pri'); if (!b) return;
+  if (b.dataset.cool) { ev.stopImmediatePropagation(); ev.preventDefault(); return; } b.dataset.cool = '1'; setTimeout(() => delete b.dataset.cool, 1500); }, true);
 // Statische Knöpfe der Coach-App: Icons statt Emojis, Navigation mit Icons (am Handy unten)
 if (document.getElementById('tabs') && document.querySelector('aside')) {
   const TI = { home: 'home', cal: 'cal', race: 'race', lib: 'book', ana: 'ana', thr: 'gauge' };
@@ -1618,16 +1621,20 @@ async function raceDialog(aid, date, e) {
     $('#rcDist').oninput = info; $('#rcGoal').oninput = info;
     $('#rcSave').onclick = async () => {
       const d = $('#rcDate').value, name = $('#rcName').value.trim(); if (!d || !name) return alert('Name und Datum angeben.');
+      const btn = $('#rcSave'); if (btn.disabled) return; btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Speichere …';
       const g = parseTime($('#rcGoal').value), dist = parseFloat($('#rcDist').value);
       const sp = $('#rcSport').value, triLb = sp === 'Tri' ? (RACE_DISTS.Tri.find(([x]) => Math.abs(x - dist * 1000) < 1)?.[1] || (dist ? km(dist * 1000) + ' km' : '')) : '';
       const body = { category: 'RACE_' + prio, type: sp === 'Tri' ? 'Run' : sp, name, start_date_local: d + 'T00:00:00', hide_from_athlete: false,
         description: (sp === 'Tri' ? `Disziplin: Triathlon${triLb ? ' · ' + triLb : ''}\n` : '') + (g ? `Zielzeit: ${fmtDur(g)}\n` : '') + $('#rcNotes').value.trim() };
       if (dist) body.distance = dist * 1000;
-      try { if (e) await iv('PUT', `athlete/${aid}/events/${e.id}`, body); else await iv('POST', `athlete/${aid}/events`, body);
+      try {
+        // gleiches Rennen (Name + Tag) schon vorhanden, z. B. nach Doppeltipp: aktualisieren statt doppelt anlegen
+        const dup = e ? null : ((await events(aid, d, d)) || []).find(x => isRace(x) && x.name === name);
+        if (e || dup) await iv('PUT', `athlete/${aid}/events/${(e || dup).id}`, body); else await iv('POST', `athlete/${aid}/events`, body);
         let msg = 'Wettkampf gespeichert';
         if (raceLong(body) && (!e || e.start_date_local.slice(0, 10) !== d)) {
           await savePhases(aid, phasePlan(athSet(aid, 'phases', {}), d, ymd(new Date()))); msg += ' · Taper/Belastung/Deload im Kalender eingetragen'; }
-        closeDialog(); status(msg); render(); } catch (err) { alert(err.message); }
+        closeDialog(); status(msg); render(); } catch (err) { btn.disabled = false; btn.textContent = 'Speichern'; alert(err.message); }
     };
     if ($('#rcDel')) $('#rcDel').onclick = async () => { if (!confirm('Wettkampf löschen?')) return; try { await iv('DELETE', `athlete/${aid}/events/${e.id}`); closeDialog(); render(); } catch (err) { alert(err.message); } };
   });
