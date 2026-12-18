@@ -703,7 +703,7 @@ async function init() {
     $('#coachName').textContent = 'Coach: ' + (S.me.name || S.me.id);
     await loadAthletes(); await loadLib(); await loadStore().catch(() => { S.store = { settings: {}, plans: [] }; });
     S.athletes.forEach(x => syncPhases(x.id).catch(e => console.warn('Phasen', x.id, e.message)));
-    cleanupSource().catch(e => console.warn('Bereinigung', e.message));
+    cleanupSource().then(clearImportedDescs).catch(e => status('Bereinigung: ' + e.message, true));
   } catch (e) { status(e.message, true);
     $('#view').innerHTML = `<div class="card err">${esc(e.message)}<div class="row" style="margin-top:12px"><button class="btn pri" id="errKey">API-Key ändern</button><button class="btn" id="errRetry">Erneut versuchen</button></div></div>`;
     $('#errKey').onclick = () => keyDialog(false); $('#errRetry').onclick = () => init(); return; }
@@ -735,6 +735,37 @@ async function cleanupSource() {
   for (const a of S.athletes) for (const e of ((await iv('GET', `athlete/${a.id}/events?oldest=${ymd(addDays(new Date(), -30))}&newest=${ymd(addDays(new Date(), 400))}`)) || []))
     if (SRC_RE.test(e.description || '')) { SRC_RE.lastIndex = 0; await iv('PUT', `athlete/${a.id}/events/${e.id}`, { description: unsrc(e.description) }); n++; status(`<span class="spin"></span> Bereinige Kalender … ${n}`); }
   LS.set('srcClean1', true); if (n) { status(`Quellenangaben entfernt (${n} Einträge)`); await loadLib(); await loadStore(); }
+}
+// Einmalig: alle Beschreibungstexte importierter Workouts und Pläne löschen (nur Struktur bleibt),
+// ebenso in geplanten Einheiten, deren Text aus dem Import stammt. Eigene Workouts und Pläne bleiben unberührt.
+async function clearImportedDescs() {
+  if (LS.get('descClean1', false)) return; let n = 0; const seen = new Set(), strip = (sport, d) => { const w = Object.assign({ sport }, parseWorkout(sport, d)); if (w.desc) seen.add(w.desc.trim()); return w.desc ? workoutText(w) : null; };
+  const tick = t => status(`<span class="spin"></span> Lösche Beschreibungen (${t}) … ${n}`);
+  for (const f of ((await iv('GET', 'athlete/0/folders')) || []).filter(f => f.type === 'FOLDER' && f.name.startsWith(IMPORT_PREFIX)))
+    for (const w of f.children || []) { const nd = strip(sportOf(w.type), w.description); if (nd == null) continue; await iv('PUT', `athlete/0/workouts/${w.id}`, { description: nd }); n++; tick('Bibliothek'); }
+  if (!S.store) await loadStore();
+  for (const p of S.store.plans.filter(p => planCat(p) !== 'Eigene')) {
+    const items = p.data.items || []; let ch = false;
+    items.forEach(it => { if (it.category !== 'WORKOUT') return; const nd = strip(sportOf(it.type), it.description); if (nd != null) { it.description = nd; ch = true; } });
+    const head = (p.data.desc || '').split('\n')[0]; if (p.data.desc !== head) { p.data.desc = head; ch = true; }
+    if (!ch) continue;
+    // Teile wie beim Import neu schreiben (gleiche Aufteilung)
+    const chunks = [[]]; let len = 0;
+    for (const it of items) { const l = JSON.stringify(it).length; if (len + l > PLAN_CHUNK && chunks[chunks.length - 1].length) { chunks.push([]); len = 0; } chunks[chunks.length - 1].push(it); len += l; }
+    const ids = [p.id, ...(p.partIds || [])];
+    for (let i = 0; i < chunks.length; i++) {
+      const body = i ? { description: JSON.stringify({ items: chunks[i] }) } : { description: JSON.stringify({ weeks: p.data.weeks, desc: p.data.desc, items: chunks[0], parts: chunks.length }) };
+      if (ids[i]) await iv('PUT', `athlete/0/workouts/${ids[i]}`, body); else ids.push((await iv('POST', 'athlete/0/workouts', Object.assign({ folder_id: S.store.folderId, name: `${PLAN_PART}${p.name} #${i + 1}`, type: 'Other' }, body))).id);
+    }
+    for (const id of ids.slice(chunks.length)) await iv('DELETE', `athlete/0/workouts/${id}`);
+    n++; tick('Pläne');
+  }
+  for (const a of S.athletes) for (const e of ((await iv('GET', `athlete/${a.id}/events?oldest=${ymd(addDays(new Date(), -30))}&newest=${ymd(addDays(new Date(), 400))}`)) || [])) {
+    if (e.category !== 'WORKOUT') continue; const sp = sportOf(e.type), w = Object.assign({ sport: sp }, parseWorkout(sp, e.description));
+    if (!w.desc || !(seen.has(w.desc.trim()) || /Pushing Limits/i.test(w.desc))) continue;
+    await iv('PUT', `athlete/${a.id}/events/${e.id}`, { description: workoutText(w) }); n++; tick('Kalender');
+  }
+  LS.set('descClean1', true); if (n) { status(`Beschreibungen gelöscht (${n} Einträge)`); await loadLib(); await loadStore(); }
 }
 async function importPlans(d) {
   if (!S.store) await loadStore();
