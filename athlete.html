@@ -1470,14 +1470,16 @@ async function renderAna() {
   $$('#anaR button').forEach(b => b.onclick = () => { LS.set('anaRange', b.dataset.r); renderAna(); });
   const setCustom = () => { const f = $('#anaFrom').value, t = $('#anaTo').value; if (f && t && f <= t) { LS.set('anaRange', { from: f, to: t }); renderAna(); } };
   $('#anaFrom').onchange = setCustom; $('#anaTo').onchange = setCustom;
-  let acts, set, well;
-  try { [acts, set, well] = await Promise.all([activities(id, from, to), sportSettings(id), iv('GET', `athlete/${id}/wellness?oldest=${from}&newest=${to}`)]); await ensurePower(acts); }
+  let acts, set, well, cfgEv;
+  try { [acts, set, well, cfgEv] = await Promise.all([activities(id, from, to), sportSettings(id), iv('GET', `athlete/${id}/wellness?oldest=${from}&newest=${to}`), iv('GET', `athlete/${id}/events?oldest=2000-01-03&newest=2000-01-03`).catch(() => null)]); await ensurePower(acts); }
   catch (e) { $('#anaBody').innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
   if (S.view !== 'ana') return;
   const runs = acts.filter(a => sportOf(a.type) === 'Run' && a.moving_time > 900).map(a => Object.assign(metrics(a, set), { date: parseYmd(a.start_date_local), name: a.name })).sort((x, y) => x.date - y.date);
   const roll = (arr, k) => arr.map((m, i) => { const w = arr.slice(Math.max(0, i - 4), i + 1).map(x => x[k]).filter(v => v != null); return { x: m.date, y: w.length ? w.reduce((s, v) => s + v, 0) / w.length : null }; });
   const wl = (well || []).filter(x => x.ctl != null), xr = [parseYmd(from), parseYmd(to)];
-  $('#anaBody').innerHTML = `<h2 class="sec">Trainingsfokus</h2><div class="card" id="anaFocus"></div>
+  // Trainingsfokus nur, wenn der Coach es für diesen Athleten eingeschaltet hat
+  let cfg = {}; try { cfg = JSON.parse((cfgEv || []).find(e => e.external_id === 'osl-cfg')?.description || '{}'); } catch {}
+  $('#anaBody').innerHTML = `${cfg.focus ? '<h2 class="sec">Trainingsfokus</h2><div class="card" id="anaFocus"></div>' : ''}
     <h2 class="sec">Fitness und Belastung</h2><div class="card"><div class="small muted" style="margin-bottom:8px"><b style="color:var(--s1)">Fitness</b> ist deine durchschnittliche Trainingsbelastung der letzten 6 Wochen, <b style="color:var(--s2)">Belastung</b> die der letzten 7 Tage. Liegt die Belastung über der Fitness, trainierst du mehr als gewohnt: Die Fitness steigt, du bist aber müder. Liegt sie darunter, erholst du dich und wirst frischer.</div><div id="anaFit"></div></div>
     <h2 class="sec">Effizienz</h2><div class="card"><h3>Meter pro Herzschlag</h3><div class="small muted" style="margin:-6px 0 8px">Wie weit du pro Herzschlag kommst. Steigt der Wert, wirst du fitter.</div><div id="anaEfP"></div></div>
     <div class="card pw" style="margin-top:12px"><h3>Watt pro Herzschlag</h3><div class="small muted" style="margin:-6px 0 8px">Leistung pro Herzschlag (Stryd). Steigt der Wert, wirst du fitter.</div><div id="anaEfW"></div></div>
@@ -1486,7 +1488,7 @@ async function renderAna() {
   chart($('#anaFit'), [{ name: 'Fitness (6 Wochen)', color: 'var(--s1)', pts: wl.map(x => ({ x: parseYmd(x.id), y: x.ctl })) }, { name: 'Belastung (7 Tage)', color: 'var(--s2)', pts: wl.map(x => ({ x: parseYmd(x.id), y: x.atl })) }], { yfmt: n0, xr });
   for (const [el, k, c] of [['#anaEfP', 'efPace', 'var(--s3)'], ['#anaEfW', 'efW', 'var(--s1)']]) { const rs = runs.filter(r => r[k]);
     chart($(el), [{ name: 'Einzelner Lauf', color: c, scatter: true, pts: rs.map(r => ({ x: r.date, y: r[k], label: r.name })) }, { name: 'Ø 5 Läufe', color: c, pts: roll(rs, k) }], { yfmt: n2, empty: 'Keine Daten im Zeitraum.', xr }); }
-  focusCard($('#anaFocus'), { aidPath: '0', acts, set, from, to, grey: typeof sel === 'string' ? ['6M', '1J'].includes(sel) : (parseYmd(to) - parseYmd(from)) / 864e5 + 1 > 91 });
+  if (cfg.focus) focusCard($('#anaFocus'), { aidPath: '0', acts, set, from, to, grey: typeof sel === 'string' ? ['6M', '1J'].includes(sel) : (parseYmd(to) - parseYmd(from)) / 864e5 + 1 > 91 });
   ecoCards($('#anaEco'), acts, 'stack', xr, set);
   powerCurveCard($('#anaPc'), id, from, to);
 }

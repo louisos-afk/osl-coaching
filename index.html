@@ -1838,7 +1838,7 @@ async function renderAna() {
   const half = runs.length >= 4 ? [runs.slice(0, Math.floor(runs.length / 2)), runs.slice(Math.floor(runs.length / 2))] : null;
   const trend = k => { if (!half) return ''; const [x, y] = half.map(h => avg(h, k)); if (!x || !y) return ''; const p = (y / x - 1) * 100; return `${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(1).replace('.', ',')} % im Zeitraum`; };
   const sumP = W.reduce((s, x) => s + x.p, 0), sumH = W.reduce((s, x) => s + x.h, 0);
-  $('#ana').innerHTML = `<div class="card" style="margin-bottom:16px"><h3>Trainingsfokus</h3><div id="focusBox"></div></div><div class="kpis">
+  $('#ana').innerHTML = `<div class="kpis">
       <div class="kpi pw"><div class="l">TSS Watt (gesamt)</div><div class="v">${n0(sumP)}</div><div class="d">Ø ${n0(sumP / W.length)} / Woche</div></div>
       <div class="kpi"><div class="l">TSS HR (gesamt)</div><div class="v">${n0(sumH)}</div><div class="d">Ø ${n0(sumH / W.length)} / Woche</div></div>
       <div class="kpi"><div class="l">Umfang</div><div class="v">${km(W.reduce((s, x) => s + x.m, 0))}<small>km</small></div><div class="d">${fmtH(W.reduce((s, x) => s + x.sec, 0))} · ${ms.length} Einheiten</div></div>
@@ -1850,7 +1850,6 @@ async function renderAna() {
     <h2 style="font-size:16px;margin:28px 0 12px">Laufökonomie (Stryd)</h2><div id="ecoBox"></div>
     <div class="card pw" style="margin-top:16px"><h3>Leistungskurve Laufen</h3><div id="pcBox"></div></div>
     <div class="card" style="margin-top:16px">${cardHead('tbl')}<div class="tbl-wrap tall" id="ch-tbl"></div></div>`;
-  focusCard($('#focusBox'), { aidPath: a.id, acts, set, from, to, grey: S.range.preset ? ['6M', '1J', '2J'].includes(S.range.preset) : (parseYmd(to) - parseYmd(from)) / 864e5 + 1 > 91 });
   ecoCards($('#ecoBox'), acts.filter(x => x.start_date_local.slice(0, 10) >= from && x.start_date_local.slice(0, 10) <= to), 'g2', [parseYmd(from), parseYmd(to)], set);
   powerCurveCard($('#pcBox'), a.id, from, to);
   if ($('#toThr')) $('#toThr').onclick = () => setTab('thr');
@@ -1946,7 +1945,8 @@ async function renderThr() {
         <div id="recBox" class="small t2"></div></div>
       <div class="card stack"><h3>Athleten-App</h3>
         <label class="f">Wochenbalken zeigt<select id="barM"><option value="time">Trainingszeit</option><option value="dist" ${athSet(a.id, 'barMetric', 'time') === 'dist' ? 'selected' : ''}>Kilometer</option></select></label>
-        <div class="small muted">Was ${esc(a.name)} oben im Plan bei „Diese Woche“ sieht: absolvierte Zeit oder Kilometer gegenüber dem Plan.</div></div>
+        <div class="small muted">Was ${esc(a.name)} oben im Plan bei „Diese Woche“ sieht: absolvierte Zeit oder Kilometer gegenüber dem Plan.</div>
+        <label class="row" style="margin-top:10px"><input type="checkbox" id="cfgFocus" ${athSet(a.id, 'appCfg', {}).focus ? 'checked' : ''}> Trainingsfokus-Diagramm in der Analyse zeigen</label></div>
     </div>
     <div class="g2" style="margin-top:16px">
       <div class="card stack"><h3>VDOT aus Wettkampf</h3>
@@ -1956,6 +1956,7 @@ async function renderThr() {
       <div class="card" id="vTab"><h3>Prognosen und Trainingspaces</h3><div class="muted small">Erscheinen nach der Berechnung.</div></div></div>`;
   const showRec = async () => { const r = await recovery(a.id).catch(() => null); if ($('#recBox')) $('#recBox').innerHTML = r ? `${ampelHtml(r)} ${esc(r.reasons.join(' · '))}${r.date ? ` <span class="muted">(${dShort(parseYmd(r.date))})</span>` : ''}` : 'Ampel aus.'; };
   showRec();
+  $('#cfgFocus').onchange = async e => { try { await saveAthCfg(a.id, { focus: e.target.checked }); status('Gespeichert, gilt in der Athleten-App ab dem nächsten Öffnen'); } catch (err) { status(err.message, true); } };
   $('#barM').onchange = async e => { try { await saveAthCfg(a.id, { bar: e.target.value }); status('Gespeichert, gilt in der Athleten-App ab dem nächsten Öffnen'); } catch (err) { status(err.message, true); } };
   $('#sleepW').onchange = async e => { try { await setAthSet(a.id, 'sleepWatch', e.target.checked); status('Gespeichert'); showRec(); } catch (err) { status(err.message, true); } };
   thresholdSuggest(a.id).then(sg => { if (stale(a.id) || !$('#sugBox')) return;
