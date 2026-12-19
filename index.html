@@ -852,6 +852,31 @@ const isPhaseNote = e => String(e.external_id || '').startsWith('osl-phase:');
 async function events(id, from, to) { const r = await iv('GET', `athlete/${id}/events?oldest=${from}&newest=${to}`); (r || []).forEach(e => S.evIndex[e.id] = e);
   S.phNote = S.phNote || {}; (r || []).filter(isPhaseNote).forEach(e => { const k = Object.keys(PHASES).find(x => e.name === 'Phase: ' + PHASES[x].l); if (k) S.phNote[e.external_id.slice(10)] = k; });
   return (r || []).filter(e => !isPhaseNote(e)); }
+// Letzte 12 Wochen (Mo–So, inkl. laufender Woche) je Sportart, wie bei Strava; nur Sportarten mit Einheiten
+async function weeksCard(el, aid) {
+  if (!el) return; el.innerHTML = '<span class="spin"></span>';
+  const mon = monday(new Date()), from = addDays(mon, -77); let acts;
+  try { acts = await activities(aid, ymd(from), ymd(new Date())); } catch (e) { el.innerHTML = `<span class="err small">${esc(e.message)}</span>`; return; }
+  const SP = ['Run', 'Ride', 'Swim'], W = SP.reduce((o, k) => (o[k] = Array.from({ length: 12 }, () => ({ m: 0, sec: 0, n: 0 })), o), {});
+  for (const a of acts || []) { const k = sportOf(a.type); if (!W[k]) continue; const i = Math.floor((parseYmd(a.start_date_local) - from) / 6048e5); if (i < 0 || i > 11) continue;
+    W[k][i].m += a.distance || 0; W[k][i].sec += a.moving_time || 0; W[k][i].n++; }
+  const has = SP.filter(k => W[k].some(w => w.n)); if (!has.length) { el.innerHTML = '<div class="muted small">Keine Lauf-, Rad- oder Schwimmeinheiten in den letzten 12 Wochen.</div>'; return; }
+  const draw = () => { let k = LS.get('wk12Sport', has[0]); if (!has.includes(k)) k = has[0];
+    const v = W[k], km = w => w.m / 1000, max = Math.max(...v.map(km), 1), step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500][[1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].findIndex(x => max / x <= 4)] || 1000, top = Math.ceil(max / step) * step;
+    const X0 = 34, BW = 25, H = 120, y = val => 10 + H - val / top * H, fmtK = x => x >= 100 ? Math.round(x) : (Math.round(x * 10) / 10).toLocaleString('de-DE');
+    let svg = '';
+    for (let t = 0; t <= top; t += step) svg += `<line x1="${X0}" x2="${X0 + 12 * BW}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${X0 - 5}" y="${y(t) + 3.5}" text-anchor="end" font-size="9.5" fill="var(--t2)">${t}</text>`;
+    v.forEach((w, i) => { const d = addDays(from, i * 7), h = Math.max(km(w) ? 2 : 0, km(w) / top * H), last = i === 11;
+      svg += `<rect x="${X0 + i * BW + 4}" y="${10 + H - h}" width="${BW - 8}" height="${h}" rx="3" fill="${last ? 'var(--accent)' : SPORTS[k].color}" opacity="${last ? 1 : 0.75}"><title>KW ${isoWeek(d)}, ab ${d.getDate()}.${d.getMonth() + 1}.: ${fmtK(km(w))} km · ${fmtH(w.sec)} · ${w.n} Einheiten</title></rect>`;
+      if (i % 3 === 0 || last) svg += `<text x="${X0 + i * BW + BW / 2}" y="${H + 24}" text-anchor="middle" font-size="9.5" fill="var(--t2)">${last ? 'jetzt' : d.getDate() + '.' + (d.getMonth() + 1) + '.'}</text>`; });
+    const done = v.slice(0, 11).filter(w => w.n), avg = done.length ? done.reduce((s, w) => s + km(w), 0) / 11 : 0;
+    el.innerHTML = `${has.length > 1 ? `<div class="row" style="gap:6px;margin-bottom:8px">${has.map(x => `<button class="chip ${x === k ? 'on' : ''}" data-wk="${x}">${SPORTS[x].icon} ${SPORTS[x].label}</button>`).join('')}</div>` : ''}
+      <div class="row" style="gap:18px;margin-bottom:4px;flex-wrap:wrap"><div><div class="small t2">Diese Woche</div><b style="font-size:18px">${fmtK(km(v[11]))} km</b> <span class="small t2">${fmtH(v[11].sec)}</span></div>
+        <div><div class="small t2">Ø letzte 11 Wochen</div><b style="font-size:18px">${fmtK(avg)} km</b></div></div>
+      <svg viewBox="0 0 ${X0 + 12 * BW + 4} ${H + 30}" style="width:100%;max-width:560px;display:block" role="img" aria-label="${SPORTS[k].label}: Kilometer der letzten 12 Wochen">${svg}</svg>`;
+    $$('[data-wk]', el).forEach(b => b.onclick = () => { LS.set('wk12Sport', b.dataset.wk); draw(); }); };
+  draw();
+}
 async function activities(id, from, to) {
   const k = `${id}|${from}|${to}`; if (S.actCache[k]) return S.actCache[k];
   const r = ((await iv('GET', `athlete/${id}/activities?oldest=${from}&newest=${to}`)) || []).filter(a => !((a.moving_time || 0) < 120 || (sportOf(a.type) === 'Run' && (a.distance || 0) < 300)));
@@ -1065,7 +1090,9 @@ async function renderHome() {
   const a = cur(), today = new Date();
   $('#view').innerHTML = `<div class="kpis" id="kpis">${'<div class="kpi"><div class="l">&nbsp;</div><div class="v"><span class="spin"></span></div></div>'.repeat(5)}</div>
     <div class="g-home"><div class="card"><h3>Letzte Einheiten</h3><div class="tbl-wrap" id="recent"></div></div>
-    <div class="card"><h3>Nächste 7 Tage</h3><div id="next"></div></div></div>`;
+    <div class="card"><h3>Nächste 7 Tage</h3><div id="next"></div></div></div>
+    <div class="card" style="margin-top:16px"><h3>Letzte 12 Wochen</h3><div id="wk12"></div></div>`;
+  weeksCard($('#wk12'), a.id);
   try {
     const from = ymd(addDays(today, -27)), to = ymd(today);
     const [set, acts, well, evs] = await Promise.all([sportSettings(a.id), activities(a.id, from, to),
