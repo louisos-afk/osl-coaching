@@ -178,6 +178,30 @@ else:
     HORIZON = TODAY + dt.timedelta(days=6 - TODAY.weekday())
 day_time = 7 <= NOW.hour < 22
 
+# Vorzeitige Freigabe durch den Coach: NOTE "osl-cfg" am 3.1.2000 im Kalender des Athleten, Feld "rel" = sichtbar bis.
+# Alle 15 Minuten neu lesen (und immer, wenn die Sonntagsgrenze wechselt), sonst aus dem Zustand.
+cfgc = state.get("_cfg")
+if cfgc is None or NOW.minute % 15 == 0 or state.get("release_horizon") != str(HORIZON) or os.environ.get("TEST_PUSH") or os.environ.get("FAKE_NOW"):
+    cfgc = {}
+    for aid in athletes:
+        try:
+            ev = [e for e in api("GET", f"athlete/{aid}/events?oldest=2000-01-03&newest=2000-01-03") or [] if e.get("external_id") == "osl-cfg"]
+            cfgc[aid] = jload(ev[0].get("description")).get("rel") if ev else None
+        except Exception as ex:
+            print(f"::warning::Einstellungen nicht lesbar ({type(ex).__name__})")
+            cfgc[aid] = (state.get("_cfg") or {}).get(aid)
+    state["_cfg"] = cfgc
+
+
+def hz(aid):
+    """Sichtbar bis fuer diesen Athleten: Sonntagsfreigabe oder spaetere Freigabe des Coachs."""
+    try:
+        r = dt.date.fromisoformat(cfgc.get(aid) or "")
+        return max(HORIZON, r)
+    except ValueError:
+        return HORIZON
+
+
 # Wochenfreigabe nachholen: GitHub startet den Sonntagstermin nicht zuverlaessig. Sobald sich die Sichtbarkeitsgrenze
 # aendert (Sonntag ab 18 Uhr), gleicht der naechste Lauf hier einmal ab. Danach bleiben Haken des Coachs unangetastet.
 if state.get("release_horizon") != str(HORIZON):
@@ -185,7 +209,7 @@ if state.get("release_horizon") != str(HORIZON):
         for e in api("GET", f"athlete/{aid}/events?oldest={TODAY}&newest={TODAY + dt.timedelta(days=400)}") or []:
             if e.get("category") != "WORKOUT":
                 continue
-            want = ldate(e["start_date_local"]) > HORIZON
+            want = ldate(e["start_date_local"]) > hz(aid)
             if bool(e.get("hide_from_athlete")) != want and not DRY:
                 api("PUT", f"athlete/{aid}/events/{e['id']}", {"hide_from_athlete": want})
     state["release_horizon"] = str(HORIZON)
@@ -242,13 +266,13 @@ for aid, name in athletes.items():
     old_evs, new_evs, released = s.get("evs", {}), {}, []
     for e in workouts:
         k, h = str(e["id"]), ev_hash(e)
-        hidden = bool(e.get("hide_from_athlete")) or ldate(e["start_date_local"]) > HORIZON
+        hidden = bool(e.get("hide_from_athlete")) or ldate(e["start_date_local"]) > hz(aid)
         new_evs[k] = [h, hidden]
         d = ldate(e["start_date_local"])
         if init or hidden or d < TODAY:
             continue
         prev = old_evs.get(k)
-        if prev and prev[1] and TODAY.weekday() == 6:  # am Sonntag freigegeben: eine Sammelnachricht
+        if prev and prev[1] and (TODAY.weekday() == 6 or d > HORIZON):  # Sonntag oder vorzeitig freigegeben: eine Sammelnachricht
             released.append(e)
             continue
         if prev is None or prev[1]:
@@ -261,7 +285,7 @@ for aid, name in athletes.items():
         n = len(released)
         notify(aid, "Dein Plan für die neue Woche ist da 📅", f"{n} Workout{'s' if n != 1 else ''} ab Montag. Schau rein!", ath_url, "release")
 
-    visible_on = lambda d: [e for e in workouts if not e.get("hide_from_athlete") and ldate(e["start_date_local"]) == d <= HORIZON]
+    visible_on = lambda d: [e for e in workouts if not e.get("hide_from_athlete") and ldate(e["start_date_local"]) == d <= hz(aid)]
     acts_on = lambda d: [a for a in acts if ldate(a["start_date_local"]) == d]
 
     if not init and day_time:

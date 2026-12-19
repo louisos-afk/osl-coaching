@@ -33,12 +33,21 @@ me = api("GET", "athlete/0")
 athletes = {a["athlete_id"]: a.get("athlete_name") for a in api("GET", "athlete/0/athlete-summary.json") if a.get("athlete_id") != me["id"]}
 print(f"Heute {today}, sichtbar bis {horizon}")
 for aid, name in athletes.items():
+    # vom Coach frueher freigegebene Wochen (NOTE "osl-cfg", Feld rel) nicht wieder verstecken
+    lim = horizon
+    try:
+        cfg = [e for e in api("GET", f"athlete/{aid}/events?oldest=2000-01-03&newest=2000-01-03") or [] if e.get("external_id") == "osl-cfg"]
+        rel = json.loads(cfg[0].get("description") or "{}").get("rel") if cfg else None
+        if rel:
+            lim = max(horizon, dt.date.fromisoformat(rel))
+    except Exception as ex:
+        print(f"Einstellungen nicht lesbar: {type(ex).__name__}")
     events = api("GET", f"athlete/{aid}/events?oldest={today}&newest={today + dt.timedelta(days=400)}")
     shown = hidden = 0
     for e in events:
         if e.get("category") != "WORKOUT":
             continue
-        want = dt.date.fromisoformat(e["start_date_local"][:10]) > horizon
+        want = dt.date.fromisoformat(e["start_date_local"][:10]) > lim
         if bool(e.get("hide_from_athlete")) != want:
             api("PUT", f"athlete/{aid}/events/{e['id']}", {"hide_from_athlete": want})
             hidden += want

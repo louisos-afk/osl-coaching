@@ -426,12 +426,14 @@ const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDat
 const RELEASE_HOUR = 18;
 function horizon(d = new Date()) { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate()), wd = t.getDay();
   return wd === 0 ? (d.getHours() >= RELEASE_HOUR ? addDays(t, 7) : t) : addDays(t, 7 - wd); }
-const hiddenFor = date => parseYmd(date) > horizon();
+// Sichtbar bis: Sonntagsfreigabe oder früher vom Coach freigegebene Woche (appCfg.rel, Sonntag der Woche)
+const visUntil = aid => { const r = aid && typeof athSet === 'function' ? athSet(aid, 'appCfg', {}).rel : null, h = horizon(); return r && parseYmd(r) > h ? parseYmd(r) : h; };
+const hiddenFor = (date, aid) => parseYmd(date) > visUntil(aid ?? (typeof cur === 'function' ? cur()?.id : null));
 async function syncVisibility() {
   const today = ymd(new Date()), out = [];
   for (const a of S.athletes) {
     const evs = await iv('GET', `athlete/${a.id}/events?oldest=${today}&newest=${ymd(addDays(new Date(), 400))}`); let sh = 0, hd = 0;
-    for (const e of evs || []) { if (e.category !== 'WORKOUT') continue; const want = hiddenFor(e.start_date_local);
+    for (const e of evs || []) { if (e.category !== 'WORKOUT') continue; const want = hiddenFor(e.start_date_local, a.id);
       if (!!e.hide_from_athlete !== want) { await iv('PUT', `athlete/${a.id}/events/${e.id}`, { hide_from_athlete: want }); want ? hd++ : sh++; } }
     out.push(`${a.name}: ${sh} freigegeben, ${hd} versteckt`);
   }
@@ -1208,14 +1210,22 @@ async function renderCal() {
       }
       h += `${items.length ? '' : '<div class="free">Frei</div>'}</div></div>`;
     }
-    const wStart = addDays(start, w * 7), rel = addDays(wStart, -8);
-    h += `<div class="wk">${wStart > horizon() ? `<div class="r" style="color:var(--accent)"><span style="color:inherit">${ICON.lock} sichtbar ab</span><b>So ${rel.getDate()}.${rel.getMonth() + 1}.</b></div>` : ''}<div class="r"><span>Geplant</span><b>${fmtH(Object.values(T.sp).reduce((x, v) => x + v.p, 0) || T.pSec)}${T.pTss ? ' · ' + T.pTss : ''}</b></div><div class="r"><span>Absolviert</span><b>${fmtH(T.sec)}</b></div>
+    const wStart = addDays(start, w * 7), rel = addDays(wStart, -8), vu = visUntil(a.id);
+    h += `<div class="wk">${wStart > vu ? `<div class="r" style="color:var(--accent)"><span style="color:inherit">${ICON.lock} sichtbar ab</span><b>So ${rel.getDate()}.${rel.getMonth() + 1}.</b></div><button class="btn sm" data-release="${ymd(addDays(wStart, 6))}" style="width:100%;margin:2px 0 6px">Jetzt freigeben</button>`
+      : wStart > horizon() ? `<div class="r" style="color:var(--accent)"><span style="color:inherit">Früh freigegeben</span><b>✓</b></div>` : ''}<div class="r"><span>Geplant</span><b>${fmtH(Object.values(T.sp).reduce((x, v) => x + v.p, 0) || T.pSec)}${T.pTss ? ' · ' + T.pTss : ''}</b></div><div class="r"><span>Absolviert</span><b>${fmtH(T.sec)}</b></div>
       ${Object.keys(SPORTS).filter(k => T.sp[k]).map(k => { const v = T.sp[k], d = x => k === 'Swim' ? Math.round(x).toLocaleString('de-DE') : km(x), u = k === 'Swim' ? 'm' : 'km';
         return `<div class="wsp" title="${SPORTS[k].label}: absolviert / geplant"><span style="color:${SPORTS[k].color}">${SPORTS[k].icon}</span><b>${fmtH(v.sec)} / ${fmtH(v.p)}</b>${!SPORTS[k].strength && (v.m || v.pm) ? `<span></span><small>${d(v.m)} / ${v.pm ? '≈ ' + d(v.pm) : '–'} ${u}</small>` : ''}</div>`; }).join('')}<div class="r ${T.sp.Ride ? '' : 'pw'}"><span>TSS Watt</span><b>${n0(T.pT)}</b></div><div class="r"><span>TSS HR</span><b>${n0(T.hT)}</b></div>
       <div class="row" style="gap:4px;margin-top:2px"><button class="btn" data-copyw="${ymd(wStart)}" title="Woche kopieren">${ICON.copy} Kopieren</button><button class="btn" data-tplw="${ymd(wStart)}" title="Als Plan-Vorlage speichern">${ICON.save} Vorlage</button></div></div>`;
   }
   $('#cal').innerHTML = h;
   $$('.day .add').forEach(b => b.onclick = () => planDialog(b.dataset.d));
+  // Woche vor dem Sonntag freigeben: alle gesperrten Workouts bis zum Ende dieser Woche zeigen
+  $$('[data-release]').forEach(b => b.onclick = async () => { const until = b.dataset.release;
+    if (!confirm(`Alle Workouts bis ${dLong(parseYmd(until))} jetzt für ${a.name} freigeben? ${a.name.split(' ')[0]} bekommt dazu eine Benachrichtigung.`)) return;
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+    try { const evs2 = (await iv('GET', `athlete/${a.id}/events?oldest=${ymd(new Date())}&newest=${until}`)) || [];
+      for (const e of evs2) if (e.category === 'WORKOUT' && e.hide_from_athlete) await iv('PUT', `athlete/${a.id}/events/${e.id}`, { hide_from_athlete: false });
+      await saveAthCfg(a.id, { rel: until }); status(`Freigegeben bis ${dLong(parseYmd(until))}`); renderCal(); } catch (e) { status(e.message, true); b.disabled = false; b.textContent = 'Jetzt freigeben'; } });
   $$('[data-phw]').forEach(sel => sel.onchange = async () => {
     const wk = sel.dataset.phw, ph = PHASES[sel.value], all = Object.assign({}, athSet(a.id, 'phases', {}));
     if (sel.value) all[wk] = sel.value; else delete all[wk];
@@ -1352,7 +1362,7 @@ async function planDialog(date, wid) {
 }
 async function planWorkout(aid, w, date) {
   const set = await sportSettings(aid).catch(() => null); const t = totals(w, set);
-  const ev = { category: 'WORKOUT', type: w.sport, start_date_local: date + 'T00:00:00', name: w.name, description: workoutDescription(w), external_id: `coach:${w.id}:${date}`, hide_from_athlete: hiddenFor(date) };
+  const ev = { category: 'WORKOUT', type: w.sport, start_date_local: date + 'T00:00:00', name: w.name, description: workoutDescription(w), external_id: `coach:${w.id}:${date}`, hide_from_athlete: hiddenFor(date, aid) };
   if (t.sec) ev.moving_time = Math.round(t.sec);
   return iv('POST', `athlete/${aid}/events/bulk?upsert=true`, [ev]);
 }
@@ -1566,7 +1576,7 @@ async function importToLibrary(file, sport) {
   S.lib.push(n); return n;
 }
 async function importToCalendar(aid, file, sport, date) {
-  return iv('POST', `athlete/${aid}/events`, { category: 'WORKOUT', start_date_local: date + 'T00:00:00', type: sport, filename: file.name, file_contents_base64: await fileB64(file), hide_from_athlete: hiddenFor(date) });
+  return iv('POST', `athlete/${aid}/events`, { category: 'WORKOUT', start_date_local: date + 'T00:00:00', type: sport, filename: file.name, file_contents_base64: await fileB64(file), hide_from_athlete: hiddenFor(date, aid) });
 }
 async function downloadEventFit(aid, e) {
   const key = LS.get('key', '');
@@ -1722,7 +1732,7 @@ async function openEvent(aid, e) {
       <div class="row"><button class="btn danger" id="evDel">Löschen</button><button class="btn" id="evLib">In Bibliothek übernehmen</button><button class="btn" id="evFit" title="Als .fit-Datei herunterladen">⬇ .fit</button></div>
       <div class="row"><button class="btn" id="evClose">Schließen</button><button class="btn pri" id="evSave">Speichern</button></div></div>`, () => {
     mountEditor($('#evEd'), w, { plain: true, athleteId: aid, onChange: () => { dirty = true; $('#evSave').textContent = 'Speichern •'; } });
-    $('#evDate').onchange = () => { dirty = true; $('#evSave').textContent = 'Speichern •'; if ($('#evDate').value) $('#evVis').checked = !hiddenFor($('#evDate').value); };
+    $('#evDate').onchange = () => { dirty = true; $('#evSave').textContent = 'Speichern •'; if ($('#evDate').value) $('#evVis').checked = !hiddenFor($('#evDate').value, aid); };
     $('#evVis').onchange = () => { dirty = true; $('#evSave').textContent = 'Speichern •'; };
     $('#evClose').onclick = () => { if (dirty && !confirm('Änderungen verwerfen?')) return; closeDialog(); };
     $('#evSave').onclick = async () => {
@@ -2417,8 +2427,8 @@ async function renderTeam() {
 
 // =============== Wochen kopieren, Plan-Vorlagen, Drag & Drop ===============
 const copyable = e => (e.category === 'WORKOUT' || e.category === 'NOTE') && !isPhaseNote(e);
-function evCopy(e, date, ext) {
-  const o = { category: e.category, type: e.type, name: e.name, description: e.description || '', start_date_local: date + 'T00:00:00', hide_from_athlete: e.category === 'WORKOUT' ? hiddenFor(date) : false };
+function evCopy(e, date, ext, aid) {
+  const o = { category: e.category, type: e.type, name: e.name, description: e.description || '', start_date_local: date + 'T00:00:00', hide_from_athlete: e.category === 'WORKOUT' ? hiddenFor(date, aid) : false };
   if (e.moving_time) o.moving_time = e.moving_time; if (ext) o.external_id = ext; return o;
 }
 const athOpts = sel => S.athletes.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
@@ -2435,7 +2445,7 @@ function copyWeekDialog(aid, src) {
       try {
         const evs = ((await iv('GET', `athlete/${aid}/events?oldest=${src}&newest=${ymd(addDays(s, n * 7 - 1))}`)) || []).filter(copyable);
         if (!evs.length) { $('#cwRes').textContent = 'In diesem Zeitraum ist nichts geplant.'; return; }
-        const out = evs.map(e => { const d = ymd(addDays(to, Math.round((parseYmd(e.start_date_local) - s) / 864e5))); return evCopy(e, d, e.category === 'WORKOUT' ? `copy:${e.id}:${tAid}:${d}` : null); });
+        const out = evs.map(e => { const d = ymd(addDays(to, Math.round((parseYmd(e.start_date_local) - s) / 864e5))); return evCopy(e, d, e.category === 'WORKOUT' ? `copy:${e.id}:${tAid}:${d}` : null, tAid); });
         await iv('POST', `athlete/${tAid}/events/bulk?upsert=true`, out);
         closeDialog(); status(`${out.length} Einträge kopiert`); render();
       } catch (e) { $('#cwRes').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
@@ -2493,7 +2503,7 @@ function applyPlanDialog(aid, preId) {
       [...$('#apPlan').options].forEach(o => o.hidden = !w.every(x => o.text.toLowerCase().includes(x))); };
     $('#apOk').onclick = async () => {
       const p = sel(), tAid = $('#apAth').value; if (!p || !$('#apFrom').value) return; const start = planStart(p, $('#apMode').value, $('#apFrom').value), today = ymd(new Date());
-      try { const out = (p.data.items || []).map((it, i) => { const d = ymd(addDays(start, it.day)); return d < today ? null : evCopy(it, d, it.category === 'WORKOUT' ? `plan:${p.id}:${i}:${d}` : it.category === 'NOTE' ? `plannote:${p.id}:${i}:${d}` : null); }).filter(Boolean);
+      try { const out = (p.data.items || []).map((it, i) => { const d = ymd(addDays(start, it.day)); return d < today ? null : evCopy(it, d, it.category === 'WORKOUT' ? `plan:${p.id}:${i}:${d}` : it.category === 'NOTE' ? `plannote:${p.id}:${i}:${d}` : null, tAid); }).filter(Boolean);
         await iv('POST', `athlete/${tAid}/events/bulk?upsert=true`, out); if (S.planScan) delete S.planScan[tAid]; closeDialog(); status(`„${esc(p.name)}“ angewendet: ${out.length} Einträge`); render(); }
       catch (e) { $('#apRes').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     };
@@ -2507,7 +2517,7 @@ function bindDnD(aid) {
     d.ondragover = ev => { ev.preventDefault(); d.classList.add('drop'); }; d.ondragleave = () => d.classList.remove('drop');
     d.ondrop = async ev => { ev.preventDefault(); d.classList.remove('drop'); const id = ev.dataTransfer.getData('text/plain'), e = S.evIndex[id], day = d.dataset.day;
       if (!e || e.start_date_local.slice(0, 10) === day) return;
-      const body = { start_date_local: day + 'T00:00:00' }; if (e.category === 'WORKOUT') body.hide_from_athlete = hiddenFor(day);
+      const body = { start_date_local: day + 'T00:00:00' }; if (e.category === 'WORKOUT') body.hide_from_athlete = hiddenFor(day, aid);
       try { await iv('PUT', `athlete/${aid}/events/${id}`, body); status(`„${esc(e.name)}“ auf ${dShort(parseYmd(day))} verschoben`); renderCal(); } catch (err) { status(err.message, true); } };
   });
 }

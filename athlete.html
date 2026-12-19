@@ -489,7 +489,8 @@ const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDat
 const RELEASE_HOUR = 18;
 function horizon(d = new Date()) { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate()), wd = t.getDay();
   return wd === 0 ? (d.getHours() >= RELEASE_HOUR ? addDays(t, 7) : t) : addDays(t, 7 - wd); }
-const hiddenFor = date => parseYmd(date) > horizon();
+const visUntil = aid => { const r = aid && typeof athSet === 'function' ? athSet(aid, 'appCfg', {}).rel : null, h = horizon(); return r && parseYmd(r) > h ? parseYmd(r) : h; };
+const hiddenFor = (date, aid) => parseYmd(date) > visUntil(aid ?? (typeof cur === 'function' ? cur()?.id : null));
 const isoWeek = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7)); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
 const PHASES = { race: { l: 'Rennwoche', c: '#f5c84c' }, load: { l: 'Belastung', c: '#ff8a5c' }, deload: { l: 'Deload', c: '#4fb3d9' }, taper: { l: 'Taper', c: '#b18cff' } };
 const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
@@ -1199,7 +1200,9 @@ globalThis.KM_DEC = 2;
 const S = { me: null, settings: {}, actCache: {}, actIndex: {}, evIndex: {}, pm: {}, view: LS.get('view', 'plan'), histDays: 30 };
 const cur = () => S.me;
 // Sichtbar: nicht versteckt und (bei Workouts) nicht nach der Wochenfreigabe; gilt auch, falls der Abgleich noch nicht gelaufen ist
-const visible = e => !e.hide_from_athlete && (e.category !== 'WORKOUT' || e.start_date_local.slice(0, 10) <= ymd(horizon()));
+// sichtbar bis: Sonntagsfreigabe oder vom Coach früher freigegeben (S.relUntil aus der Einstellungs-Notiz)
+const visEndYmd = () => { const h = ymd(horizon()); return S.relUntil && S.relUntil > h ? S.relUntil : h; };
+const visible = e => !e.hide_from_athlete && (e.category !== 'WORKOUT' || e.start_date_local.slice(0, 10) <= visEndYmd());
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 $('#dlg').addEventListener('close', () => { $('#dlgBody').innerHTML = ''; });
 
@@ -1264,6 +1267,7 @@ async function renderPlan() {
     [evs, acts, set, races, opts, well, cfgEv] = await Promise.all([events(id, ymd(mon), ymd(addDays(today, 21))), activities(id, ymd(mon), t), sportSettings(id), events(id, t, ymd(addDays(today, 365))), athStore(id).catch(() => null), iv('GET', `athlete/${id}/wellness?oldest=${t}&newest=${t}`).catch(() => null), iv('GET', `athlete/${id}/events?oldest=2000-01-03&newest=2000-01-03`).catch(() => null)]);
   } catch (e) { if (S.view === 'plan') $('#view').innerHTML = `<div class="card err">${esc(e.message)}</div>`; return; }
   if (S.view !== 'plan') return; // inzwischen anderer Tab
+  try { S.relUntil = JSON.parse((cfgEv || []).find(e => e.external_id === 'osl-cfg')?.description || '{}').rel || null; } catch { S.relUntil = null; }
   const lim = ymd(addDays(today, 21));
   evs = evs.filter(e => visible(e) && e.start_date_local.slice(0, 10) <= lim); const match = matchPlan(evs, acts), doneIds = new Set(Object.values(match).map(a => a.id));
   const race = races.filter(isRace).sort((a, b) => a.start_date_local.localeCompare(b.start_date_local))[0];
@@ -1298,7 +1302,7 @@ async function renderPlan() {
   for (const a of todayAct) h += `<div class="wcard click" data-act="${esc(a.id)}"><div class="nm">✓ ${esc(a.name || a.type)}</div><div class="meta">${actMeta(a)}</div></div>`;
   // kommende Tage bis zum letzten sichtbaren Eintrag, mindestens bis Sonntag
   // nur bis zum Ende der freigegebenen Woche, sonst stünden in gesperrten Wochen lauter Ruhetage (z. B. bis zu einem späteren Rennen)
-  const visEnd = ymd(horizon()), lastEv = evs.reduce((m, e) => { const k = e.start_date_local.slice(0, 10); return k > m && k <= visEnd ? k : m; }, ymd(addDays(mon, 6)));
+  const visEnd = visEndYmd(), lastEv = evs.reduce((m, e) => { const k = e.start_date_local.slice(0, 10); return k > m && k <= visEnd ? k : m; }, ymd(addDays(mon, 6)));
   let wk = null;
   for (let d = addDays(mon, 0); ymd(d) <= lastEv; d = addDays(d, 1)) {
     const k = ymd(d); if (k === t) continue;
@@ -1321,7 +1325,7 @@ async function renderPlan() {
     let rel = new Date(sun.getFullYear(), sun.getMonth(), sun.getDate(), RELEASE_HOUR); if (rel <= now) rel = addDays(rel, 7);
     const hrs = (rel - now) / 36e5, when = hrs < 1 ? 'in wenigen Minuten' : hrs < 24 && rel.getDate() === now.getDate() ? `heute ab ${RELEASE_HOUR} Uhr` : `Sonntag, ${rel.getDate()}.${rel.getMonth() + 1}. ab ${RELEASE_HOUR} Uhr`;
     const left = hrs < 24 ? `noch ${Math.max(1, Math.round(hrs))} Std.` : `noch ${Math.ceil(hrs / 24)} ${Math.ceil(hrs / 24) === 1 ? 'Tag' : 'Tage'}`;
-    h += `<div class="relcard"><span class="ri">${ICON.plan}</span><div><b>Nächster Wochenplan</b><div class="small t2">kommt ${when} · ${left}</div><div class="small muted">Dein Coach gibt jeden Sonntag ab ${RELEASE_HOUR} Uhr die neue Woche frei. Du bekommst dann eine Benachrichtigung.</div></div></div>`; }
+    if (!(S.relUntil && S.relUntil > ymd(horizon()))) h += `<div class="relcard"><span class="ri">${ICON.plan}</span><div><b>Nächster Wochenplan</b><div class="small t2">kommt ${when} · ${left}</div><div class="small muted">Dein Coach gibt jeden Sonntag ab ${RELEASE_HOUR} Uhr die neue Woche frei. Du bekommst dann eine Benachrichtigung.</div></div></div>`; }
   // Alle kommenden Wettkämpfe
   const allRaces = races.filter(e => isRace(e) && e.start_date_local.slice(0, 10) > t).sort((a, b) => a.start_date_local.localeCompare(b.start_date_local));
   if (allRaces.length) h += `<h2 class="sec">Kommende Wettkämpfe</h2>${allRaces.map(r => { const ri = raceInfo(r), d = Math.round((parseYmd(r.start_date_local) - parseYmd(t)) / 864e5);
